@@ -128,6 +128,7 @@ test('Czech language persists, live snow is applied, and combos show local jokes
   await expect(page.locator('#stage')).toHaveAttribute('data-weather', 'snow');
   await expect(page.locator('#scene-location')).toContainText('PRAHA');
   await expect(page.locator('#scene-location')).toContainText('Sníh');
+  const stageBefore = await page.locator('#stage').boundingBox();
   for (let hit = 0; hit < 2; hit++) {
     await page.clock.runFor(750);
     await page.locator('.target-button').first().click({ force: true });
@@ -139,6 +140,7 @@ test('Czech language persists, live snow is applied, and combos show local jokes
   const combo = await page.locator('#combo').boundingBox();
   expect(stage).not.toBeNull();
   expect(combo).not.toBeNull();
+  expect(stage).toEqual(stageBefore);
   expect(combo!.y).toBeGreaterThanOrEqual(stage!.y + stage!.height);
   expect(await page.locator('#stage #combo').count()).toBe(0);
   if (isMobile) {

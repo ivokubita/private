@@ -117,10 +117,16 @@ h1 { font-size: clamp(26px, 2.55vw, 37px); letter-spacing: -1.5px; margin: 10px 
 .is-playing .held-item { left: 51%; bottom: -96px; }
 .held-item.tossing { animation: toss .3s ease-out; }
 @keyframes toss { 35% { transform: translateY(-37px) rotate(9deg); } 75% { transform: translateY(45px) rotate(-17deg); } }
-.field-footer { min-height: 47px; flex-shrink: 0; padding: 6px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field-footer { height: 86px; flex-shrink: 0; padding: 6px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow: hidden; }
 .field-messages { flex: 1; min-width: 0; color: #d4ddc6; font-size: 14px; line-height: 1.4; }
-.feedback-line { display: flex; align-items: baseline; gap: 8px; }
-#feedback { overflow-wrap: anywhere; }
+/* Fixed-height rows keep the playfield still when messages change. */
+.field-messages > [hidden] { display: flex; visibility: hidden; }
+.feedback-line { display: flex; align-items: baseline; gap: 8px; height: 2.8em; overflow: hidden; }
+#feedback { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.field-messages > .combo-pill, .field-messages > .scene-location { height: 1.4em; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combo-pill > span, .combo-pill > strong { overflow: hidden; text-overflow: ellipsis; }
+.combo-pill > span { flex-shrink: 0; }
+.combo-pill > strong { min-width: 0; }
 .field-controls { display: flex; flex-shrink: 0; align-items: center; gap: 12px; }
 .live-dot { background: #bdcf94; width: 4px; height: 4px; flex-shrink: 0; }
 .sound-button { background: transparent; display: flex; align-items: center; gap: 7px; color: #bec9b6; padding: 8px 0; font-size: 7px; letter-spacing: 1px; white-space: nowrap; }
@@ -301,7 +307,7 @@ dialog .primary-button { margin-top: 12px; width: 100%; font-size: 11px; }
   .held-item { left: auto; right: -26px; bottom: -91px; transform: rotate(-21deg); }
   .held-item img { width: 85px; height: 85px; left: 22px; }
   .is-playing .held-item { left: 50%; right: auto; }
-  .field-footer { min-height: 43px; padding: 5px 12px; gap: 10px; }
+  .field-footer { height: 80px; padding: 5px 12px; gap: 10px; }
   .field-messages { font-size: 13px; }
   .field-controls { gap: 8px; }
   .feedback-line { gap: 6px; }
