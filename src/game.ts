@@ -1,10 +1,10 @@
 export type Phase = 'ready' | 'playing' | 'paused' | 'results';
 export type Item = 'apple' | 'can' | 'poop';
-export type Species = 'cat' | 'bird' | 'monkey' | 'bat' | 'crocodile';
+export type Species = 'cat' | 'bird' | 'monkey' | 'bat' | 'crocodile' | 'mouse';
 export type Caption = 'catOuch' | 'catPardon' | 'catAstrophe' | 'catApple' | 'birdBrain' | 'birdFlock' | 'birdRetreat' | 'birdWinging' |
-  'monkeyBanana' | 'monkeyBusiness' | 'batEcho' | 'batNight' | 'crocSmile' | 'crocSnack';
+  'monkeyBanana' | 'monkeyBusiness' | 'batEcho' | 'batNight' | 'crocSmile' | 'crocSnack' | 'mouseCheese' | 'mouseSqueak';
 export type Feedback = 'quiet' | 'incoming' | 'escaped' | 'missed' | 'catTagged' | 'birdTagged' |
-  'monkeyTagged' | 'batTagged' | 'crocodileTagged';
+  'monkeyTagged' | 'batTagged' | 'crocodileTagged' | 'mouseTagged';
 export interface Target {
   id: number;
   species: Species;
@@ -42,11 +42,12 @@ export const ITEMS: ReadonlyArray<{ id: Item; name: string; tag: string; descrip
 ];
 
 export const SCENES = [
-  { id: 'orchard', name: 'sceneOrchard', latitude: 50.117, longitude: 14.412, slots: [[0.24, 0.54], [0.46, 0.44], [0.72, 0.55], [0.82, 0.35], [0.6, 0.3], [0.3, 0.32]] },
-  { id: 'mountains', name: 'sceneMountains', latitude: 50.694, longitude: 15.733, slots: [[0.22, 0.56], [0.42, 0.35], [0.66, 0.52], [0.8, 0.29], [0.57, 0.25], [0.32, 0.44]] },
-  { id: 'seaside', name: 'sceneSeaside', latitude: 42.641, longitude: 18.108, slots: [[0.2, 0.33], [0.44, 0.52], [0.74, 0.44], [0.82, 0.6], [0.6, 0.29], [0.3, 0.61]] },
-  { id: 'meadow', name: 'sceneMeadow', latitude: 50.56, longitude: 15.183, slots: [[0.2, 0.44], [0.4, 0.3], [0.65, 0.61], [0.82, 0.41], [0.58, 0.4], [0.32, 0.59]] },
-  { id: 'twilight', name: 'sceneTwilight', latitude: 48.806, longitude: 16.638, slots: [[0.23, 0.58], [0.42, 0.4], [0.7, 0.49], [0.8, 0.3], [0.57, 0.26], [0.35, 0.62]] },
+  { id: 'orchard', name: 'sceneOrchard', latitude: 50.117, longitude: 14.412, slots: [[0.24, 0.54], [0.46, 0.44], [0.72, 0.55], [0.82, 0.35], [0.6, 0.3], [0.3, 0.32]], treeSlots: [[0.56, 0.62], [0.78, 0.62]] },
+  { id: 'mountains', name: 'sceneMountains', latitude: 50.694, longitude: 15.733, slots: [[0.22, 0.56], [0.42, 0.35], [0.66, 0.52], [0.8, 0.29], [0.57, 0.25], [0.32, 0.44]], treeSlots: [[0.6, 0.66], [0.82, 0.66]] },
+  { id: 'seaside', name: 'sceneSeaside', latitude: 42.641, longitude: 18.108, slots: [[0.2, 0.33], [0.44, 0.52], [0.74, 0.44], [0.82, 0.6], [0.6, 0.29], [0.3, 0.61]], treeSlots: [[0.26, 0.7], [0.48, 0.7]] },
+  { id: 'meadow', name: 'sceneMeadow', latitude: 50.56, longitude: 15.183, slots: [[0.2, 0.44], [0.4, 0.3], [0.65, 0.61], [0.82, 0.41], [0.58, 0.4], [0.32, 0.59]], treeSlots: [[0.68, 0.68], [0.9, 0.68]] },
+  { id: 'twilight', name: 'sceneTwilight', latitude: 48.806, longitude: 16.638, slots: [[0.23, 0.58], [0.42, 0.4], [0.7, 0.49], [0.8, 0.3], [0.57, 0.26], [0.35, 0.62]], treeSlots: [[0.47, 0.7], [0.69, 0.7]] },
+  { id: 'beach', name: 'sceneBeach', latitude: 43.256, longitude: 16.634, slots: [[0.22, 0.4], [0.42, 0.55], [0.62, 0.3], [0.84, 0.36], [0.5, 0.36], [0.28, 0.6]], treeSlots: [[0.55, 0.7], [0.78, 0.7]] },
 ] as const;
 
 const CAPTIONS: Record<Species, readonly Caption[]> = {
@@ -55,7 +56,13 @@ const CAPTIONS: Record<Species, readonly Caption[]> = {
   monkey: ['monkeyBanana', 'monkeyBusiness'],
   bat: ['batEcho', 'batNight'],
   crocodile: ['crocSmile', 'crocSnack'],
+  mouse: ['mouseCheese', 'mouseSqueak'],
 };
+
+/** Crocodiles and mice only lurk on the ground beneath the apple tree. */
+export function isUnderTreeSpecies(species: Species): boolean {
+  return species === 'crocodile' || species === 'mouse';
+}
 
 export function isFlyingSpecies(species: Species): boolean {
   return species === 'bird' || species === 'bat';
@@ -79,6 +86,8 @@ export class Game {
   feedback: Feedback = 'quiet';
   feedbackPoints = 0;
   private nextId = 1;
+  /** Renderer-supplied normalized under-tree positions for the current stage size. */
+  treeSlots: ((sceneId: string) => ReadonlyArray<readonly [number, number]>) | null = null;
   private spawnIn = 0;
   private cooldown = 0;
   private random: () => number;
@@ -165,10 +174,14 @@ export class Game {
   private spawn(species?: Species): void {
     if (!species) {
       const choice = this.random();
-      species = choice < 0.42 ? 'cat' : choice < 0.60 ? 'bird' : choice < 0.74 ? 'monkey' : choice < 0.87 ? 'bat' : 'crocodile';
+      species = choice < 0.42 ? 'cat' : choice < 0.60 ? 'bird' : choice < 0.74 ? 'monkey' : choice < 0.82 ? 'bat' : choice < 0.91 ? 'crocodile' : 'mouse';
     }
     const flying = isFlyingSpecies(species);
-    const slots = SCENES[Math.max(0, this.sceneIndex)].slots;
+    const scene = SCENES[Math.max(0, this.sceneIndex)];
+    const provided = isUnderTreeSpecies(species) ? this.treeSlots?.(scene.id) : undefined;
+    const slots: ReadonlyArray<readonly [number, number]> = isUnderTreeSpecies(species)
+      ? (provided?.length ? provided : scene.treeSlots)
+      : scene.slots;
     const available = slots.filter(([x, y]) =>
       !this.targets.some((target) => Math.hypot(target.x - x, target.y - y) < 0.2));
     if (available.length === 0) return;
@@ -209,7 +222,7 @@ export class Game {
       caption: captions[Math.floor(this.random() * captions.length)],
     });
     const feedback: Record<Species, Feedback> = {
-      cat: 'catTagged', bird: 'birdTagged', monkey: 'monkeyTagged', bat: 'batTagged', crocodile: 'crocodileTagged',
+      cat: 'catTagged', bird: 'birdTagged', monkey: 'monkeyTagged', bat: 'batTagged', crocodile: 'crocodileTagged', mouse: 'mouseTagged',
     };
     this.feedback = feedback[target.species];
     this.feedbackPoints = points;

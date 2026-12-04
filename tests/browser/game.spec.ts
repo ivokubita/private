@@ -285,7 +285,7 @@ test('new animals appear, can be hit, and produce their own reaction', async ({ 
     const fixed = sessionStorage.getItem('test-random');
     if (fixed) Math.random = () => Number(fixed);
   });
-  for (const [random, animal] of [['0.65', 'monkey'], ['0.8', 'bat'], ['0.92', 'crocodile']]) {
+  for (const [random, animal] of [['0.65', 'monkey'], ['0.8', 'bat'], ['0.86', 'crocodile'], ['0.95', 'mouse']]) {
     await page.evaluate((value) => sessionStorage.setItem('test-random', value), random);
     await page.reload();
     await page.getByRole('button', { name: 'Let’s make mischief' }).click();

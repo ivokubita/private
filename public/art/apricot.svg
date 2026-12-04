@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700" viewBox="0 0 600 700">
+  <defs><linearGradient id="l" x2=".2" y2="1"><stop stop-color="#9aae5c"/><stop offset="1" stop-color="#557540"/></linearGradient><g id="a"><path d="M0-15Q10-28 21-20Q11-11 0-15" fill="#7f9c4c"/><circle r="17" fill="#f3a646" stroke="#b86b2a" stroke-width="2"/><ellipse cx="7" cy="-2" rx="8" ry="11" fill="#e46f3a" opacity=".55"/><path d="M-1-16Q-6 0-1 16" stroke="#d98a37" stroke-width="2" fill="none"/><ellipse cx="-8" cy="-6" rx="3" ry="5" fill="#ffd894" opacity=".8"/></g></defs>
+  <ellipse cx="310" cy="655" rx="160" ry="25" fill="#29482e" opacity=".2"/>
+  <path d="M258 652Q292 548 270 430Q228 380 160 336L172 314L272 380Q298 330 292 250H330Q330 330 338 390Q392 330 448 314L458 336Q384 380 346 448Q330 556 368 655L330 644L302 664Z" fill="#94653f" stroke="#64452c" stroke-width="5"/>
+  <path d="M312 612L304 440M280 396L186 340M336 404L438 334" fill="none" stroke="#bd8f58" stroke-width="9" stroke-linecap="round"/>
+  <g fill="#4b6a3c" stroke="#425f36" stroke-width="4"><ellipse cx="305" cy="300" rx="245" ry="150"/><ellipse cx="135" cy="275" rx="110" ry="100"/><ellipse cx="478" cy="285" rx="105" ry="100"/></g>
+  <g fill="url(#l)" stroke="#5a7a45" stroke-width="3"><ellipse cx="150" cy="235" rx="118" ry="100"/><ellipse cx="255" cy="165" rx="125" ry="98"/><ellipse cx="385" cy="168" rx="128" ry="100"/><ellipse cx="462" cy="245" rx="112" ry="100"/><ellipse cx="385" cy="320" rx="130" ry="105"/><ellipse cx="215" cy="322" rx="140" ry="102"/><ellipse cx="305" cy="245" rx="160" ry="120"/></g>
+  <g fill="#c7d08a" opacity=".32"><ellipse cx="240" cy="135" rx="75" ry="45"/><ellipse cx="385" cy="135" rx="80" ry="50"/><ellipse cx="130" cy="220" rx="62" ry="48"/><ellipse cx="455" cy="220" rx="62" ry="48"/></g>
+  <use href="#a" x="120" y="245"/><use href="#a" x="205" y="160"/><use href="#a" x="300" y="215"/><use href="#a" x="390" y="135"/><use href="#a" x="470" y="265"/><use href="#a" x="362" y="365"/><use href="#a" x="205" y="365"/><use href="#a" x="268" y="300"/><use href="#a" x="412" y="285"/><use href="#a" x="330" y="160"/><use href="#a" x="160" y="310"/>
+</svg>

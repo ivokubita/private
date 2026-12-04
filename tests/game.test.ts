@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, FLIGHT_SECONDS, ROUND_SECONDS } from '../src/game.ts';
+import { Game, FLIGHT_SECONDS, ROUND_SECONDS, SCENES } from '../src/game.ts';
 import type { Species } from '../src/game.ts';
 
 function target(game: Game, species: Species = 'cat', id = 100): void {
@@ -44,12 +44,12 @@ test('each new round rotates to a different real location and spawn layout', () 
   const game = new Game(() => 0.2);
   const locations = new Set<number>();
   const positions = new Set<string>();
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < SCENES.length; round++) {
     game.start();
     locations.add(game.sceneIndex);
     positions.add(`${game.targets[0].x},${game.targets[0].y}`);
   }
-  assert.equal(locations.size, 5);
+  assert.equal(locations.size, 6);
   assert.ok(positions.size >= 4);
   game.start();
   assert.equal(game.sceneIndex, 0);
@@ -63,9 +63,9 @@ test('moving birds are worth more and have their own reaction', () => {
   assert.equal(game.reactions[0].species, 'bird');
 });
 
-test('monkeys, bats and crocodiles spawn and react to each item with the correct points', () => {
+test('monkeys, bats, crocodiles and mice spawn and react to each item with the correct points', () => {
   for (const [species, random, points] of [
-    ['monkey', 0.65, 100], ['bat', 0.8, 150], ['crocodile', 0.92, 100],
+    ['monkey', 0.65, 100], ['bat', 0.8, 150], ['crocodile', 0.86, 100], ['mouse', 0.95, 100],
   ] as const) {
     const spawnGame = new Game(() => random);
     spawnGame.start();
@@ -81,6 +81,27 @@ test('monkeys, bats and crocodiles spawn and react to each item with the correct
       assert.equal(game.reactions[0].item, item);
       assert.ok(game.reactions[0].caption.length > 0);
     }
+  }
+});
+
+test('crocodiles and mice spawn only under the tree, preferring renderer-measured positions', () => {
+  for (const [species, random] of [['crocodile', 0.86], ['mouse', 0.95]] as const) {
+    for (let round = 0; round < SCENES.length; round++) {
+      const game = new Game(() => random);
+      for (let start = 0; start <= round; start++) game.start();
+      game.targets = [];
+      game.update(0.7);
+      const spawned = game.targets.filter((entry) => entry.species === species);
+      assert.ok(spawned.length > 0);
+      const treeSlots = SCENES[game.sceneIndex].treeSlots      .map(([x, y]) => `${x},${y}`);
+            for (const entry of spawned) assert.ok(treeSlots.includes(`${entry.x},${entry.y}`));
+    }
+    const measured = new Game(() => random);
+    measured.treeSlots = () => [[0.33, 0.77]];
+    measured.start();
+    measured.targets = [];
+    measured.update(0.7);
+    assert.deepEqual(measured.targets.map((entry) => [entry.species, entry.x, entry.y]), [[species, 0.33, 0.77]]);
   }
 });
 

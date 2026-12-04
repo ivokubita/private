@@ -20,7 +20,7 @@ const itemKeys = {
   poop: { tag: 'poopTag', name: 'poopName', description: 'poopDescription' },
 } as const;
 const targetKeys: Record<Species, MessageKey> = {
-  cat: 'catTarget', bird: 'birdTarget', monkey: 'monkeyTarget', bat: 'batTarget', crocodile: 'crocodileTarget',
+  cat: 'catTarget', bird: 'birdTarget', monkey: 'monkeyTarget', bat: 'batTarget', crocodile: 'crocodileTarget', mouse: 'mouseTarget',
 };
 
 const icons = {
@@ -685,6 +685,39 @@ function resize(): void {
 }
 new ResizeObserver(resize).observe(stage);
 
+// Tree artwork geometry mirrors the .landscape backgrounds in style.css.
+const TREE_LAYOUTS: Record<string, { height: number; x: number; y: number }> = {
+  mountains: { height: 0.91, x: 0.7, y: 0.65 },
+  seaside: { height: 0.84, x: 0.35, y: 0.82 },
+  meadow: { height: 0.89, x: 0.8, y: 0.73 },
+  twilight: { height: 0.94, x: 0.58, y: 0.7 },
+  beach: { height: 0.92, x: 0.68, y: 0.78 },
+};
+const narrowStage = window.matchMedia('(max-width: 520px)');
+game.treeSlots = (sceneId) => {
+  if (!width || !height) return [];
+  let trunkX: number;
+  let groundY: number;
+  let spread: number;
+  if (sceneId === 'orchard') {
+    const scale = Math.max(width / 1600, height / 1000);
+    trunkX = (width - 1600 * scale) * (narrowStage.matches ? 0.63 : 0.5) + 1030 * scale;
+    groundY = (height - 1000 * scale) / 2 + 742 * scale;
+    spread = 150 * scale;
+  } else {
+    const layout = TREE_LAYOUTS[sceneId];
+    if (!layout) return [];
+    const scale = height * layout.height / 700;
+    trunkX = (width - 600 * scale) * layout.x + 312 * scale;
+    groundY = (height - 700 * scale) * layout.y + 660 * scale;
+    spread = 120 * scale;
+  }
+  const size = Math.min(width * 0.2, height * 0.23, 144);
+  const y = Math.min(0.9, Math.max(0.1, (groundY - size * 0.4) / height));
+  return [trunkX - spread, trunkX + spread]
+    .map((x) => [Math.min(0.92, Math.max(0.08, x / width)), y] as const);
+};
+
 function drawImage(name: string, x: number, y: number, size: number, rotation = 0, alpha = 1): void {
   const image = images.get(name);
   if (!image) return;
@@ -932,7 +965,7 @@ function frame(): void {
 
 async function boot(): Promise<void> {
   try {
-    await Promise.all(['apple', 'can', 'poop', 'cat', 'bird', 'monkey', 'bat', 'crocodile', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
+    await Promise.all(['apple', 'can', 'poop', 'cat', 'bird', 'monkey', 'bat', 'crocodile', 'mouse', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
       const image = new Image();
       image.src = `/art/${name}.svg`;
       await image.decode();

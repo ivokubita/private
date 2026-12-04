@@ -1,7 +1,8 @@
 # Sejmi kočku
 
 A mobile-first, first-person cartoon arcade game. Protect an apple tree from
-disappearing cats, monkeys and crocodiles, and swooping birds and bats, with
+disappearing cats and monkeys, crocodiles and mice lurking under the tree, and
+swooping birds and bats, with
 apples, tin cans, and pretend stink bombs. Hits reveal silly cartoon reactions,
 never injuries.
 
@@ -25,15 +26,18 @@ Consecutive hits show rotating jokes (including 18 Czech combo messages) below
 the field, where they cannot cover targets. Apples, cans, and pretend poop have
 distinct reactions; poop lands on the animal and cans become silly tin hats.
 
-Each round rotates through five illustrated real-world settings: Prague–Troja,
-Pec pod Sněžkou in the Krkonoše mountains, Dubrovnik's coast, the Bohemian
-Paradise meadows, and Mikulov. These are stylized scenes, not geographic
-reconstructions. Tree positions and target layouts change with the setting.
+Each round rotates through six illustrated real-world settings, each with its
+own fruit tree: an apple tree in Prague–Troja, a rowan in Pec pod Sněžkou
+(Krkonoše), a fig tree by Dubrovnik's walls, a pear tree in the Bohemian
+Paradise meadows, an apricot tree in Mikulov, and a coconut palm on Zlatni rat
+beach (Brač). These are stylized scenes, not geographic reconstructions. Tree
+positions and target layouts change with the setting; crocodiles and mice only
+appear on the ground beneath the tree.
 
 Current temperature, conditions, day/night, and wind come from
 [Open-Meteo](https://open-meteo.com/) model data for each location's fixed
 coordinates. Rain, snow, fog, clouds, and night affect the scene, while wind
-moves clouds and leaves and waves animate at the seaside. Ambient animation
+moves clouds and leaves and waves animate at the coast. Ambient animation
 pauses with the game. Weather is cached for ten minutes and refreshed on
 subsequent visits/rounds. No player geolocation is requested. On failure, the UI
 explicitly shows unavailable weather and neutral scenery, never invented
