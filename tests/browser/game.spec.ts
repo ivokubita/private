@@ -49,8 +49,10 @@ test('tapping a cat scores points and shows a funny reaction for every item', as
     const context = canvas.getContext('2d')!;
     const original = context.drawImage.bind(context);
     context.drawImage = function(image: CanvasImageSource, ...args: number[]) {
-      if (image instanceof HTMLImageElement && /cat-(hit|poop|can)\.svg$/.test(image.src)) {
-        canvas.dataset.lastReaction = new URL(image.src).pathname;
+      if (image instanceof HTMLImageElement) {
+        const path = new URL(image.src).pathname;
+        if (/cat-(hit|poop|can)\.svg$/.test(path)) canvas.dataset.lastReaction = path;
+        if (/\/(apple|can|poop|icecream|snowball|horseshoe)\.svg$/.test(path)) canvas.dataset.lastThrownItem = path;
       }
       Reflect.apply(original, context, [image, ...args]);
     };
@@ -60,15 +62,24 @@ test('tapping a cat scores points and shows a funny reaction for every item', as
     expect(toolkit).not.toBeNull();
     expect(toolkit!.y + toolkit!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   }
-  for (const [name, art] of [['APPLE: The classic', 'cat-hit'], ['TIN CAN: Can-do attitude', 'cat-can'], ['STINK BOMB: The dirty trick', 'cat-poop']]) {
+  for (const [name, art, item] of [
+    ['APPLE: The classic', 'cat-hit', 'apple'],
+    ['TIN CAN: Can-do attitude', 'cat-can', 'can'],
+    ['STINK BOMB: The dirty trick', 'cat-poop', 'poop'],
+    ['ICE CREAM: Meltdown', 'cat-hit', 'icecream'],
+    ['SNOWBALL: Winter ammo', 'cat-hit', 'snowball'],
+    ['HORSESHOE: Lucky throw', 'cat-hit', 'horseshoe'],
+  ]) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#held-item img')).toHaveAttribute('src', `/art/${item}.svg`);
     const target = page.getByRole('button', { name: 'Throw at cat stealing an apple' }).first();
     await target.waitFor({ state: 'visible' });
-    if (isMobile) await target.tap({ force: true });
-    else await target.click({ force: true });
+    await target.focus();
+    await target.press('Enter');
     await expect(page.locator('#feedback')).toContainText('bamboozled', { timeout: 2000 });
     await expect(page.locator('#game')).toHaveAttribute('data-last-reaction', `/art/${art}.svg`);
+    await expect(page.locator('#game')).toHaveAttribute('data-last-thrown-item', `/art/${item}.svg`);
     await page.waitForTimeout(330);
   }
   expect(Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(300);

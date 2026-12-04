@@ -18,6 +18,9 @@ const itemKeys = {
   apple: { tag: 'appleTag', name: 'appleName', description: 'appleDescription' },
   can: { tag: 'canTag', name: 'canName', description: 'canDescription' },
   poop: { tag: 'poopTag', name: 'poopName', description: 'poopDescription' },
+  icecream: { tag: 'icecreamTag', name: 'icecreamName', description: 'icecreamDescription' },
+  snowball: { tag: 'snowballTag', name: 'snowballName', description: 'snowballDescription' },
+  horseshoe: { tag: 'horseshoeTag', name: 'horseshoeName', description: 'horseshoeDescription' },
 } as const;
 const targetKeys: Record<Species, MessageKey> = {
   cat: 'catTarget', bird: 'birdTarget', monkey: 'monkeyTarget', bat: 'batTarget', crocodile: 'crocodileTarget', mouse: 'mouseTarget',
@@ -480,7 +483,7 @@ function beep(hit = false): void {
 
 function playImpact(item: Item): void {
   if (!sound || !audio) return;
-  if (item === 'apple') { beep(true); return; }
+  if (item === 'apple' || item === 'icecream' || item === 'snowball') { beep(true); return; }
   const now = audio.currentTime;
   if (item === 'poop') {
     const length = Math.ceil(audio.sampleRate * 0.16);
@@ -526,15 +529,15 @@ function playImpact(item: Item): void {
   }
 }
 
-// A gentler, bouncy G-major tune; generated locally to avoid music downloads or licensing.
+// A punchier A-blues groove, generated locally to avoid music downloads or licensing.
 const MUSIC_MELODY: (number | null)[] = [
-  7, null, 11, 14, 11, 9, 7, null,
-  4, null, 7, 11, 9, 7, 4, null,
-  2, null, 7, 9, 11, null, 9, 7,
-  4, 7, 9, null, 11, 9, 7, null,
+  0, null, 0, 3, 5, null, 7, 10,
+  7, null, 5, 3, 0, null, 10, 7,
+  3, null, 5, 6, 7, null, 10, 7,
+  5, null, 3, 0, 10, 7, 3, null,
 ];
-const MUSIC_BASS = [98, 82.41, 65.41, 73.42];
-const MUSIC_STEP = 60 / 100 / 2;
+const MUSIC_BASS = [110, 87.31, 98, 82.41];
+const MUSIC_STEP = 60 / 128 / 2;
 let musicGain: GainNode | undefined;
 let musicTimer: number | undefined;
 let musicStep = 0;
@@ -558,8 +561,8 @@ function scheduleMusic(): void {
   if (!audio) return;
   while (musicNextTime < audio.currentTime + 0.3) {
     const note = MUSIC_MELODY[musicStep % MUSIC_MELODY.length];
-    if (note !== null) musicNote(392 * 2 ** (note / 12), musicNextTime, MUSIC_STEP * 0.72, 'sine', 0.55);
-    if (musicStep % 4 === 0) musicNote(MUSIC_BASS[Math.floor(musicStep / 8) % MUSIC_BASS.length], musicNextTime, MUSIC_STEP * 3.5, 'sine', 0.9);
+    if (note !== null) musicNote(440 * 2 ** (note / 12), musicNextTime, MUSIC_STEP * 0.45, 'square', 0.16);
+    if (musicStep % 2 === 0) musicNote(MUSIC_BASS[Math.floor(musicStep / 8) % MUSIC_BASS.length], musicNextTime, MUSIC_STEP * 1.65, 'triangle', 0.7);
     musicStep++;
     musicNextTime += MUSIC_STEP;
   }
@@ -841,7 +844,10 @@ function renderTargets(time: number): void {
 function drawNewAnimalReaction(reaction: Reaction, x: number, y: number, size: number, rotation: number, alpha: number): void {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = reaction.item === 'can' ? '#c6ddd3' : reaction.item === 'poop' ? '#e1cf9b' : '#ffda65';
+  ctx.fillStyle = ({
+    apple: '#ffda65', can: '#c6ddd3', poop: '#e1cf9b',
+    icecream: '#ff9fc5', snowball: '#b8eaff', horseshoe: '#f5bb67',
+  } satisfies Record<Item, string>)[reaction.item];
   ctx.translate(x, y);
   ctx.rotate(rotation);
   ctx.beginPath();
@@ -916,8 +922,12 @@ function render(time: number): void {
     const y = reaction.y * height - progress * (reducedMotion.matches ? 0 : 38);
     const rotation = reducedMotion.matches ? 0 : Math.sin(progress * 12) * 0.08;
     if (reaction.species === 'cat' || reaction.species === 'bird') {
-      const art = `${reaction.species}-${reaction.item === 'apple' ? 'hit' : reaction.item}`;
-      drawImage(art, x, y, size, rotation, alpha);
+      const reactionArt = `${reaction.species}-${reaction.item === 'apple' ? 'hit' : reaction.item}`;
+      const hasSpecificArt = images.has(reactionArt);
+      drawImage(hasSpecificArt ? reactionArt : `${reaction.species}-hit`, x, y, size, rotation, alpha);
+      if (reaction.item !== 'apple' && !hasSpecificArt) {
+        drawImage(reaction.item, x, y - size * 0.29, size * 0.42, rotation - 0.2, alpha);
+      }
     } else {
       drawNewAnimalReaction(reaction, x, y, size, rotation, alpha);
     }
@@ -1023,7 +1033,7 @@ function frame(): void {
 
 async function boot(): Promise<void> {
   try {
-    await Promise.all(['apple', 'can', 'poop', 'cat', 'bird', 'monkey', 'bat', 'crocodile', 'mouse', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
+    await Promise.all(['apple', 'can', 'poop', 'icecream', 'snowball', 'horseshoe', 'cat', 'bird', 'monkey', 'bat', 'crocodile', 'mouse', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
       const image = new Image();
       image.src = `/art/${name}.svg`;
       await image.decode();

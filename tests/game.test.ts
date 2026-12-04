@@ -21,8 +21,8 @@ test('a round starts with a visible cat, sixty seconds and a clean score', () =>
   assert.equal(game.score, 0);
 });
 
-test('all three items can tag a cat and produce a funny reaction', () => {
-  for (const item of ['apple', 'can', 'poop'] as const) {
+test('all six items can tag a cat and produce a funny reaction', () => {
+  for (const item of ['apple', 'can', 'poop', 'icecream', 'snowball', 'horseshoe'] as const) {
     const game = new Game(() => 0.2);
     game.start();
     game.select(item);
@@ -71,7 +71,7 @@ test('monkeys, bats, crocodiles and mice spawn and react to each item with the c
     spawnGame.start();
     spawnGame.update(0.7);
     assert.ok(spawnGame.targets.some((entry) => entry.species === species));
-    for (const item of ['apple', 'can', 'poop'] as const) {
+    for (const item of ['apple', 'can', 'poop', 'icecream', 'snowball', 'horseshoe'] as const) {
       const game = new Game(() => random);
       game.start();
       game.select(item);

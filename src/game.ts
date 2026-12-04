@@ -1,5 +1,5 @@
 export type Phase = 'ready' | 'playing' | 'paused' | 'results';
-export type Item = 'apple' | 'can' | 'poop';
+export type Item = 'apple' | 'can' | 'poop' | 'icecream' | 'snowball' | 'horseshoe';
 export type Species = 'cat' | 'bird' | 'monkey' | 'bat' | 'crocodile' | 'mouse';
 export type Caption = 'catOuch' | 'catPardon' | 'catAstrophe' | 'catApple' | 'birdBrain' | 'birdFlock' | 'birdRetreat' | 'birdWinging' |
   'monkeyBanana' | 'monkeyBusiness' | 'batEcho' | 'batNight' | 'crocSmile' | 'crocSnack' | 'mouseCheese' | 'mouseSqueak';
@@ -39,6 +39,9 @@ export const ITEMS: ReadonlyArray<{ id: Item; name: string; tag: string; descrip
   { id: 'apple', name: 'The classic', tag: 'APPLE', description: 'Farm fresh. Aerodynamically questionable.' },
   { id: 'can', name: 'Can-do attitude', tag: 'TIN CAN', description: 'All the clatter. None of the consequences.' },
   { id: 'poop', name: 'The dirty trick', tag: 'STINK BOMB', description: 'Compost happens. This one is pretend.' },
+  { id: 'icecream', name: 'Meltdown', tag: 'ICE CREAM', description: 'A scoop of trouble. Best served airborne.' },
+  { id: 'snowball', name: 'Winter ammo', tag: 'SNOWBALL', description: 'A chilly surprise, even in summer.' },
+  { id: 'horseshoe', name: 'Lucky throw', tag: 'HORSESHOE', description: 'A little luck, coming right at you.' },
 ];
 
 export const SCENES = [

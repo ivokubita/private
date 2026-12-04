@@ -12,6 +12,7 @@ test('Czech translates every message, interpolates score data, and has varied lo
   assert.equal(jokes.size, 18);
   assert.ok(funnyMessage('poop', 0).includes('NADĚLENÍ'));
   assert.notEqual(funnyMessage('can', 0), funnyMessage('poop', 0));
+  for (const item of ['icecream', 'snowball', 'horseshoe'] as const) assert.ok(funnyMessage(item, 0).length > 0);
   setLocale('en');
   assert.equal(t('start'), 'Let’s make mischief');
 });

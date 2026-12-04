@@ -60,6 +60,15 @@ const en = {
   poopTag: 'STINK BOMB',
   poopName: 'The dirty trick',
   poopDescription: 'Compost happens. This one is pretend.',
+  icecreamTag: 'ICE CREAM',
+  icecreamName: 'Meltdown',
+  icecreamDescription: 'A scoop of trouble. Best served airborne.',
+  snowballTag: 'SNOWBALL',
+  snowballName: 'Winter ammo',
+  snowballDescription: 'A chilly surprise, even in summer.',
+  horseshoeTag: 'HORSESHOE',
+  horseshoeName: 'Lucky throw',
+  horseshoeDescription: 'A little luck, coming right at you.',
   guideEyebrow: 'SMALL GUIDE. BIG ENERGY.',
   guideSpot: 'Spot a little thief',
   guideSpotDescription: 'Cats and monkeys pop up, crocodiles and mice lurk under the tree. Birds and bats swoop in.',
@@ -80,10 +89,10 @@ const en = {
   helpEyebrow: 'ORCHARD SURVIVAL 101',
   helpHeading: 'A good day to<br>be a bad shot.',
   helpIntro: 'You have <strong>60 seconds</strong> to tag the apple-stealing cartoon cats, birds, monkeys, bats, crocodiles and mice. Nobody gets hurt. They just get a very silly new look.',
-  helpItem: '<strong>Pick your ammo.</strong> Apples, cans, or a very fake stink bomb. All three are equally effective.',
+  helpItem: '<strong>Pick your ammo.</strong> Apples, cans, a pretend stink bomb, ice cream, snowballs, or horseshoes. All are equally effective.',
   helpAim: '<strong>Tap a thief to throw.</strong> You can also drag your aim onto a target and release. Lead moving birds a little!',
   helpStreak: '<strong>Build your streak.</strong> Ground animals earn 100 points; flying animals earn 150. Every 3 consecutive hits increases your multiplier, up to 4×. Missing or letting a thief escape resets it.',
-  helpKeyboard: '<strong>Keyboard:</strong> 1 / 2 / 3 switch items. Tab to a thief and Enter to throw. Space throws at the crosshair when the field is focused. P pauses. Leaving the tab pauses automatically.',
+  helpKeyboard: '<strong>Keyboard:</strong> 1–6 switch items. Tab to a thief and Enter to throw. Space throws at the crosshair when the field is focused. P pauses. Leaving the tab pauses automatically.',
   helpStorage: 'Your personal best stays on this device. The shared record and top 10 are saved on the server. Leaderboard nicknames are public. No account, ads, or tracking.',
   gotIt: 'Got it. Let’s cause trouble',
   quiet: 'The orchard is suspiciously quiet...',
@@ -229,6 +238,15 @@ const cs: Record<MessageKey, string> = {
   poopTag: 'HOVÍNKO',
   poopName: 'Špinavý trik',
   poopDescription: 'Kompost se občas stane. Tohle je jen jako.',
+  icecreamTag: 'ZMRZLINA',
+  icecreamName: 'Studená sprcha',
+  icecreamDescription: 'Kopeček potíží. Nejlépe chutná ve vzduchu.',
+  snowballTag: 'SNĚHOVÁ KOULE',
+  snowballName: 'Zimní munice',
+  snowballDescription: 'Ledové překvapení, i když je léto.',
+  horseshoeTag: 'PODKOVA',
+  horseshoeName: 'Šťastný hod',
+  horseshoeDescription: 'Trocha štěstí letí přímo na cíl.',
   guideEyebrow: 'MALÝ NÁVOD. VELKÉ PLÁNY.',
   guideSpot: 'Najdi malého zloděje',
   guideSpotDescription: 'Kočky a opice vykukují, krokodýli a myši číhají pod stromem. Ptáci a netopýři přilétají.',
@@ -249,10 +267,10 @@ const cs: Record<MessageKey, string> = {
   helpEyebrow: 'JAK PŘEŽÍT V SADU',
   helpHeading: 'Krásný den<br>na špatnou mušku.',
   helpIntro: 'Máš <strong>60 sekund</strong> na co nejvíc zásahů kreslených koček, ptáků, opic, netopýrů, krokodýlů a myší, kteří kradou jablka. Nikomu se nic nestane. Jen získají legrační nový vzhled.',
-  helpItem: '<strong>Vyber si munici.</strong> Jablka, plechovky nebo hovínko, které je jen jako. Všechny předměty jsou stejně účinné.',
+  helpItem: '<strong>Vyber si munici.</strong> Jablka, plechovky, hovínko jen jako, zmrzlina, sněhové koule nebo podkovy. Všechny předměty jsou stejně účinné.',
   helpAim: '<strong>Klepni na zloděje a hoď.</strong> Můžeš také přetáhnout zaměřovač na cíl a pustit. Letícím ptákům trochu předsazuj!',
   helpStreak: '<strong>Sbírej zásahy v řadě.</strong> Zvířata na zemi jsou za 100 bodů, létající za 150. Každé 3 zásahy v řadě zvýší násobič až na 4×. Minutí nebo útěk zloděje sérii přeruší.',
-  helpKeyboard: '<strong>Klávesnice:</strong> 1 / 2 / 3 mění munici. Tab vybere zloděje, Enter hodí. Mezerník hází na zaměřovač, když je vybraná herní plocha. P pozastaví hru. Opuštění karty hru automaticky pozastaví.',
+  helpKeyboard: '<strong>Klávesnice:</strong> 1–6 mění munici. Tab vybere zloděje, Enter hodí. Mezerník hází na zaměřovač, když je vybraná herní plocha. P pozastaví hru. Opuštění karty hru automaticky pozastaví.',
   helpStorage: 'Osobní rekord zůstává na tomto zařízení. Společný rekord a top 10 se ukládají na server. Přezdívky v žebříčku jsou veřejné. Bez účtu, reklam a sledování.',
   gotIt: 'Jasně. Jdeme zlobit',
   quiet: 'V sadu je podezřelé ticho…',
@@ -347,20 +365,26 @@ export function t(key: MessageKey, values: Record<string, string | number> = {})
 export function isMessageKey(value: string): value is MessageKey { return value in en; }
 export const messageKeys = Object.keys(en) as MessageKey[];
 
-const jokes: Record<Locale, Record<'poop' | 'can' | 'combo', readonly string[]>> = {
+const jokes: Record<Locale, Record<'poop' | 'can' | 'icecream' | 'snowball' | 'horseshoe' | 'combo', readonly string[]>> = {
   en: {
     poop: ['OH, POOP!', 'COMPOST MAKEOVER!', 'A CRAPPY DISGUISE!', 'FERTILIZER FASHION!', 'THAT’S NOT CHOCOLATE!', 'A FRESH PERSPECTIVE!'],
     can: ['YES, WE CAN!', 'TIN-FOIL GENIUS!', 'CAN YOU HEAR ME?', 'CANNED LAUGHTER!', 'HEAVY METAL FAN!', 'A TIN-Y PROBLEM!'],
+    icecream: ['SCOOP THERE IT IS!', 'A MELTING MAKEOVER!', 'THEY SCREAM FOR ICE CREAM!', 'BRAIN FREEZE!'],
+    snowball: ['A FLAKE TAKE!', 'LET IT SNOW!', 'CHILLED TO THE BONE!', 'WINTER IS COMING!'],
+    horseshoe: ['LUCKY YOU!', 'HORSEPLAY!', 'A SHOE-IN!', 'FORTUNE HAS LANDED!'],
     combo: ['DOUBLE TROUBLE!', 'THE ORCHARD STRIKES BACK!', 'ABSOLUTELY BANANAS. WRONG FRUIT!', 'CALL THAT A FRUIT FIGHT!', 'FARMER OF THE YEAR. PROBABLY.', 'THE APPLES HAVE A BODYGUARD!', 'PAWS OFF THE PRODUCE!', 'THIS IS PEAK AGRICULTURE!', 'A VERY PRODUCTIVE BAD IDEA!', 'THE NEIGHBOURS ARE WATCHING!', 'THAT’S ONE SPICY FRUIT SALAD!', 'NO APPLE LEFT BEHIND!'],
   },
   cs: {
     poop: ['NO TO JE NADĚLENÍ!', 'ČERSTVĚ POHNOJENO!', 'ČOKOLÁDA TO NEBYLA!', 'BIO PŘELIV ZDARMA!', 'KDO SI TO OBJEDNAL?', 'VOŇAVKA Z KOMPOSTU!', 'HNĚDÁ JE NOVÁ ČERNÁ!', 'TOHLE ŠAMPON NESPRAVÍ!', 'NOVÝ ÚČES: KOMPOST!', 'ZÁSILKA Z HNOJIŠTĚ!'],
     can: ['PLECHOVÁ MUZIKA!', 'KONZERVATIVNÍ ÚČES!', 'NOVÝ KLOBÚČEK!', 'HLAVA PLNÁ PLECHU!', 'RECYKLACE V PRAXI!', 'TO BYL ALE KONCERT!', 'CINK, A MÁŠ TO!', 'PLECHOVÝ FRAJER!', 'VRATNÝ OBAL DORUČEN!', 'POZDRAV Z KONTEJNERU!'],
+    icecream: ['KOPEČEK JE DOMA!', 'TO JE ALE ZMRZLÝ ÚČES!', 'ZMRZLINA PRO VŠECHNY!', 'LEDOVÁ KRÁSA!'],
+    snowball: ['KOULE PŘISTÁLA!', 'ZIMA JE TADY!', 'TO BYLA SNĚHOVÁ NADÍLKA!', 'CHLADNÁ HLAVA!'],
+    horseshoe: ['ŠTĚSTÍ PŘIŠLO ZHŮRY!', 'PODKOVA PRO ŠTĚSTÍ!', 'TO BYL ŠŤASTNÝ TREF!', 'KŮŇ TO NEBYL!'],
     combo: ['DVOJITÁ PORCE OSTUDY!', 'SADAŘ NEMÁ SLITOVÁNÍ!', 'TOHLE V ZAHRÁDKÁŘI NEPSALI!', 'KOMPOSTOVÝ NINJA!', 'TCHYNĚ BY MĚLA RADOST!', 'JABLKO NEPADÁ DALEKO. PLECHOVKA ANO!', 'KOČKY SI ZAKLÁDAJÍ ODBORY!', 'PTÁCI PODÁVAJÍ STÍŽNOST!', 'ZLATÉ ČESKÉ RUČIČKY!', 'V SADU ŘÁDÍ POŘÁDNÝ ROŠŤÁK!', 'TADY UŽ NEPOMŮŽE ANI STRAŠÁK!', 'ZAHRÁDKÁŘ ROKU. ASI.', 'SOUSEDI UŽ ZAVÍRAJÍ OKNA!', 'TO JE TEPRVE OVOCNÝ SALÁT!', 'A PAK ŽE ROSTLINNÁ STRAVA NENÍ AKČNÍ!', 'TENHLE SAD MÁ OCHRANKU!', 'JABLKA ZACHRÁNĚNA. DŮSTOJNOST NIKOLIV!', 'ZA TOHLE BUDE ZÁPIS V KRONICE!'],
   },
 };
 
-export function funnyMessage(kind: 'poop' | 'can' | 'combo', index: number): string {
+export function funnyMessage(kind: 'poop' | 'can' | 'icecream' | 'snowball' | 'horseshoe' | 'combo', index: number): string {
   const messages = jokes[locale][kind];
   return messages[((index % messages.length) + messages.length) % messages.length];
 }
