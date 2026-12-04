@@ -526,15 +526,15 @@ function playImpact(item: Item): void {
   }
 }
 
-// Generated chiptune (C–Am–F–G, eighth notes; null = rest) keeps music free of downloads and licences.
+// A gentler, bouncy G-major tune; generated locally to avoid music downloads or licensing.
 const MUSIC_MELODY: (number | null)[] = [
-  0, null, 4, 7, 4, null, 2, 4,
-  9, null, 7, 4, 0, null, 2, 4,
-  5, null, 9, 12, 9, null, 7, 5,
-  7, null, 4, 2, 7, null, 11, 12,
+  7, null, 11, 14, 11, 9, 7, null,
+  4, null, 7, 11, 9, 7, 4, null,
+  2, null, 7, 9, 11, null, 9, 7,
+  4, 7, 9, null, 11, 9, 7, null,
 ];
-const MUSIC_BASS = [130.81, 110, 87.31, 98];
-const MUSIC_STEP = 60 / 116 / 2;
+const MUSIC_BASS = [98, 82.41, 65.41, 73.42];
+const MUSIC_STEP = 60 / 100 / 2;
 let musicGain: GainNode | undefined;
 let musicTimer: number | undefined;
 let musicStep = 0;
@@ -558,7 +558,7 @@ function scheduleMusic(): void {
   if (!audio) return;
   while (musicNextTime < audio.currentTime + 0.3) {
     const note = MUSIC_MELODY[musicStep % MUSIC_MELODY.length];
-    if (note !== null) musicNote(523.25 * 2 ** (note / 12), musicNextTime, MUSIC_STEP * 0.9, 'triangle', 0.5);
+    if (note !== null) musicNote(392 * 2 ** (note / 12), musicNextTime, MUSIC_STEP * 0.72, 'sine', 0.55);
     if (musicStep % 4 === 0) musicNote(MUSIC_BASS[Math.floor(musicStep / 8) % MUSIC_BASS.length], musicNextTime, MUSIC_STEP * 3.5, 'sine', 0.9);
     musicStep++;
     musicNextTime += MUSIC_STEP;
