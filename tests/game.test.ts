@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, FLIGHT_SECONDS, ROUND_SECONDS, SCENES } from '../src/game.ts';
+import { Game, FLIGHT_SECONDS, ROUND_SECONDS, SCENES, rateRound } from '../src/game.ts';
 import type { Species } from '../src/game.ts';
 
 function target(game: Game, species: Species = 'cat', id = 100): void {
@@ -211,4 +211,23 @@ test('the round ends exactly at zero and restart clears all prior state', () => 
   assert.equal(game.throws, 0);
   assert.equal(game.bestCombo, 0);
   assert.equal(game.reactions.length, 0);
+});
+
+test('end-of-round rating tracks items and roasts poop-heavy players', () => {
+  const game = new Game(() => 0.2);
+  game.start();
+  game.select('poop');
+  hit(game);
+  hit(game);
+  game.select('apple');
+  hit(game);
+  assert.deepEqual(game.itemThrows, { apple: 1, can: 0, poop: 2, icecream: 0, snowball: 0, horseshoe: 0 });
+  const items = { apple: 0, can: 0, poop: 0, icecream: 0, snowball: 0, horseshoe: 0 };
+  assert.equal(rateRound({ score: 9000, hits: 10, throws: 10, itemThrows: { ...items, poop: 5, apple: 5 } }), 'poopLord');
+  assert.equal(rateRound({ score: 9000, hits: 10, throws: 10, itemThrows: { ...items, poop: 3, apple: 7 } }), 'pooper');
+  assert.equal(rateRound({ score: 0, hits: 0, throws: 0, itemThrows: items }), 'pacifist');
+  assert.equal(rateRound({ score: 0, hits: 0, throws: 5, itemThrows: { ...items, can: 5 } }), 'blind');
+  assert.equal(rateRound({ score: 9000, hits: 10, throws: 10, itemThrows: { ...items, apple: 10 } }), 'legend');
+  game.start();
+  assert.equal(game.itemThrows.poop, 0);
 });

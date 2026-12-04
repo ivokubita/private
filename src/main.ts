@@ -1,6 +1,6 @@
 import './style.css';
-import { Game, ITEMS, FLIGHT_SECONDS, SCENES, isFlyingSpecies } from './game.ts';
-import type { Item, Reaction, Species } from './game.ts';
+import { Game, ITEMS, FLIGHT_SECONDS, SCENES, isFlyingSpecies, rateRound } from './game.ts';
+import type { Item, Rank, Reaction, Species } from './game.ts';
 import { getLocale, setLocale, t, isMessageKey, funnyMessage } from './i18n.ts';
 import type { MessageKey } from './i18n.ts';
 import { fetchWeather } from './weather.ts';
@@ -105,6 +105,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
                 <p id="result-message"></p>
                 <div class="result-score" id="result-score">0</div><span class="result-score-label" data-i18n="resultPoints">${t('resultPoints')}</span>
                 <div class="result-stats"><div><strong id="result-hits">0</strong><span data-i18n="resultHits">${t('resultHits')}</span></div><div><strong id="result-accuracy">0%</strong><span data-i18n="resultAccuracy">${t('resultAccuracy')}</span></div><div><strong id="result-combo">0</strong><span data-i18n="resultCombo">${t('resultCombo')}</span></div></div>
+                <div id="result-rank" class="result-rank"><span class="card-eyebrow" data-i18n="resultRankLabel">${t('resultRankLabel')}</span><strong id="result-rank-title"></strong><p id="result-rank-text"></p></div>
                 <p id="save-status" class="save-status" role="status"></p><button id="retry-save" class="text-button" data-i18n="retrySave" hidden>${t('retrySave')}</button>
                 <form id="leaderboard-form" class="leaderboard-form" hidden novalidate>
                   <strong data-i18n="leaderboardQualified">${t('leaderboardQualified')}</strong>
@@ -181,6 +182,13 @@ let recordMessage: MessageKey = 'recordLoading';
 let saveMessage: MessageKey | null = null;
 let noticeMessage: MessageKey | null = null;
 let resultHeading: MessageKey = 'resultHeading';
+let resultRank: Rank = 'rookie';
+function renderRank(): void {
+  const key = resultRank.charAt(0).toUpperCase() + resultRank.slice(1);
+  element('#result-rank').dataset.rank = resultRank;
+  element('#result-rank-title').textContent = t(`rank${key}Title` as MessageKey);
+  element('#result-rank-text').textContent = t(`rank${key}Text` as MessageKey);
+}
 let comboMessageIndex = -1;
 let previousCombo = 0;
 let artworkReady = false;
@@ -448,6 +456,7 @@ function localize(): void {
   if (noticeMessage) element('#storage-notice').textContent = t(noticeMessage);
   element('#result-title').textContent = t(resultHeading);
   element('#result-message').textContent = game.hits === 0 ? t('resultNoHitsDescription') : t('resultDescription', { count: game.stolen });
+  renderRank();
   element('#sound').innerHTML = `${icon(sound ? 'sound' : 'muted')}<span>${t(sound ? 'soundOn' : 'soundOff')}</span>`;
   element('#sound').setAttribute('aria-label', t(sound ? 'turnSoundOff' : 'turnSoundOn'));
   select(game.item);
@@ -1007,6 +1016,8 @@ function renderUI(): void {
     element('#result-hits').textContent = String(game.hits);
     element('#result-accuracy').textContent = `${game.throws ? Math.round(game.hits / game.throws * 100) : 0}%`;
     element('#result-combo').textContent = String(game.bestCombo);
+    resultRank = rateRound(game);
+    renderRank();
     savedScore = game.score;
     void saveRecord();
     element('#restart').focus({ preventScroll: true });

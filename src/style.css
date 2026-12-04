@@ -192,6 +192,11 @@ h1 { font-size: clamp(26px, 2.55vw, 37px); letter-spacing: -1.5px; margin: 10px 
 .result-stats > div:last-child { border: 0; }
 .result-stats strong { font-size: 22px; }
 .result-stats span { font-size: 6px; letter-spacing: 1px; color: #b3c09d; white-space: nowrap; }
+.result-rank { margin: 0 auto 16px; max-width: 360px; padding: 12px 14px; border: 1px solid #f7bc7c66; border-radius: 10px; background: #1c3029b3; display: flex; flex-direction: column; gap: 6px; }
+.result-rank strong { font-size: 22px; color: #ffcf8f; line-height: 1.15; }
+.result-rank p { margin: 0; font-size: 12px; line-height: 1.5; color: #e4ead2; }
+.result-rank[data-rank="poopLord"], .result-rank[data-rank="pooper"] { background: #4a3220e6; border-color: #a06a3c; }
+.result-rank[data-rank="poopLord"] strong::before, .result-rank[data-rank="pooper"] strong::before { content: "💩 "; }
 .round-card .save-status { font-size: 10px; margin: 0 0 10px; }
 .round-card .primary-button { margin-top: 14px; }
 .leaderboard-form { display: grid; gap: 7px; margin: 10px 0; padding: 12px; border: 1px solid #e8c78475; border-radius: 9px; background: #1c3029d9; text-align: left; }
@@ -352,20 +357,29 @@ dialog .primary-button { margin-top: 12px; width: 100%; font-size: 11px; }
   .round-card > p { font-size: 10px; }
   .result-score { font-size: 58px; }
   .result-stats > div { padding: 0 14px; }
+  .result-rank { padding: 9px 11px; margin-bottom: 12px; gap: 4px; }
+  .result-rank strong { font-size: 18px; }
+  .result-rank p { font-size: 11px; }
   .result-stats span { font-size: 5px; }
   .card-eyebrow { font-size: 6px; letter-spacing: 1.6px; }
   .modal-overlay { padding: 16px; }
   dialog { padding: 30px 24px 24px; }
   dialog h2 { font-size: 34px; }
-  .round-active .site-header { height: 59px; }
+  .round-active .site-header { height: 46px; }
+  .round-active .brand-mark { height: 28px; width: 28px; }
   .round-active .page-intro, .round-active .bottom-note, .round-active .site-footer { display: none; }
-  .round-active .game-layout { gap: 10px; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); }
-  .round-active .stage { height: clamp(220px, calc(100dvh - 390px), 660px); }
-  .round-active .toolkit { display: block; padding: 9px; }
+  .round-active .game-layout { gap: 6px; padding: 2px 0 max(6px, env(safe-area-inset-bottom)); }
+  /* During a round the playfield takes most of the phone screen; header, footer and ammo bar share ~220px. */
+  .round-active .stage { height: max(260px, calc(100dvh - 194px)); }
+  .round-active .field-footer { height: 66px; padding: 4px 12px; }
+  .round-active .field-messages { font-size: 12px; }
+  .round-active .toolkit { display: block; padding: 5px; }
   .round-active .toolkit-heading, .round-active .toolkit h2, .round-active .toolkit-subtitle,
-  .round-active .orchard-record, .round-active .item-description { display: none; }
-  .round-active .item-button { min-height: 72px; padding: 5px 3px; gap: 3px; }
-  .round-active .item-art, .round-active .item-art img { width: 26px; height: 26px; }
+  .round-active .orchard-record, .round-active .item-description, .round-active .item-check { display: none; }
+  .round-active .item-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .round-active .item-button { min-height: 0; height: 48px; padding: 4px 2px; gap: 0; justify-content: center; }
+  .round-active .item-art, .round-active .item-art img { width: 34px; height: 34px; }
+  .round-active .item-info { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 360px) {
   .page-shell { padding: 0 11px; }

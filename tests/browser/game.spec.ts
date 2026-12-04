@@ -61,6 +61,8 @@ test('tapping a cat scores points and shows a funny reaction for every item', as
     const toolkit = await page.locator('.toolkit').boundingBox();
     expect(toolkit).not.toBeNull();
     expect(toolkit!.y + toolkit!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    const stage = await page.locator('#stage').boundingBox();
+    expect(stage!.height).toBeGreaterThan(page.viewportSize()!.height * 0.6);
   }
   for (const [name, art, item] of [
     ['APPLE: The classic', 'cat-hit', 'apple'],
@@ -119,6 +121,7 @@ test('a full round saves the server record and supports a clean restart', async 
   });
   await page.clock.fastForward(60500);
   await expect(page.locator('#results')).toBeVisible();
+  await expect(page.locator('#result-rank-title')).toHaveText('Orchard Rookie');
   await expect(page.locator('#save-status')).toContainText('synced');
   expect(submitted).toEqual([100]);
   await expect(page.locator('#best')).toHaveText('0100');
@@ -172,6 +175,7 @@ test('server outage is explicit and saving can be retried', async ({ page }) => 
   await expect(page.locator('#record-status')).toContainText('unavailable');
   await page.getByRole('button', { name: 'Let’s make mischief' }).click();
   await page.clock.fastForward(61000);
+  await expect(page.locator('#result-rank-title')).toHaveText('Zen Gardener');
   await expect(page.locator('#save-status')).toContainText('Not saved to server');
   await expect(page.getByRole('button', { name: 'Retry saving record' })).toBeVisible();
   await page.route('**/api/scores', (route) => route.fulfill({ json: { best: 1250, leaderboard: [], qualified: false } }));

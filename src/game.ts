@@ -67,11 +67,37 @@ export function isUnderTreeSpecies(species: Species): boolean {
   return species === 'crocodile' || species === 'mouse';
 }
 
+export type Rank = 'poopLord' | 'pooper' | 'pacifist' | 'blind' | 'sprayer' | 'rookie' | 'decent' | 'sniper' | 'legend';
+export interface RoundStats {
+  score: number;
+  hits: number;
+  throws: number;
+  itemThrows: Readonly<Record<Item, number>>;
+}
+
+/** Funny end-of-round title. Mostly throwing poop overrides every other achievement. */
+export function rateRound({ score, hits, throws, itemThrows }: RoundStats): Rank {
+  const poopShare = throws ? itemThrows.poop / throws : 0;
+  if (throws >= 4 && poopShare >= 0.5) return 'poopLord';
+  if (throws >= 4 && poopShare >= 0.3) return 'pooper';
+  if (throws === 0) return 'pacifist';
+  if (hits === 0) return 'blind';
+  if (throws >= 8 && hits / throws < 0.3) return 'sprayer';
+  if (score < 1500) return 'rookie';
+  if (score < 4000) return 'decent';
+  if (score < 8000) return 'sniper';
+  return 'legend';
+}
+
 export function isFlyingSpecies(species: Species): boolean {
   return species === 'bird' || species === 'bat';
 }
 
 /** Pure, normalized game state; the renderer never changes the simulation. */
+function emptyItemThrows(): Record<Item, number> {
+  return { apple: 0, can: 0, poop: 0, icecream: 0, snowball: 0, horseshoe: 0 };
+}
+
 export class Game {
   phase: Phase = 'ready';
   sceneIndex = -1;
@@ -80,6 +106,7 @@ export class Game {
   score = 0;
   hits = 0;
   throws = 0;
+  itemThrows: Record<Item, number> = emptyItemThrows();
   combo = 0;
   bestCombo = 0;
   stolen = 0;
@@ -104,6 +131,7 @@ export class Game {
     this.phase = 'playing';
     this.remaining = ROUND_SECONDS;
     this.score = this.hits = this.throws = this.combo = this.bestCombo = this.stolen = 0;
+        this.itemThrows = emptyItemThrows();
     this.targets = [];
     this.shots = [];
     this.reactions = [];
@@ -131,6 +159,7 @@ export class Game {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return false;
     this.shots.push({ id: this.nextId++, x, y, age: 0, item: this.item });
     this.throws++;
+    this.itemThrows[this.item]++;
     this.cooldown = 0.3;
     return true;
   }
