@@ -1,38 +1,43 @@
-# Orchard Mischief
+# Sejmi kočku
 
 A mobile-first, first-person cartoon arcade game. Protect an apple tree from
-disappearing cats and swooping birds with apples, tin cans, and pretend stink
-bombs. Hits reveal original silly cartoon reaction art, never injuries.
+disappearing cats, monkeys and crocodiles, and swooping birds and bats, with
+apples, tin cans, and pretend stink bombs. Hits reveal silly cartoon reactions,
+never injuries.
 
 ## Play
 
 Tap a thief, or drag your aim onto one and release. A round lasts 60 seconds;
-ammunition is unlimited. Cats score 100 points and birds score 150. Every three
+ammunition is unlimited. Ground animals score 100 points and flying animals
+score 150. Every three
 consecutive hits increases the multiplier, up to 4x. A miss or an escaped thief
 resets it. All three items have the same gameplay balance.
 
 Keyboard: **1/2/3** choose ammo, **Tab** to a target and **Enter** to throw,
 **Space** throws at the crosshair when the field is focused, **P** pauses.
-Leaving the tab automatically pauses. Sound is optional and off by default.
-Reduced-motion settings are respected.
+Leaving the tab automatically pauses. Sound is optional and off by default; when
+enabled, tin cans ring and pretend poop splats on impact. Reduced-motion
+settings are respected.
 
-Switch **EN / CS** for full English/Czech localization. Czech is selected
-automatically for Czech browsers unless a language preference has been saved.
-Consecutive hits show a combo banner with rotating jokes (including 18 Czech
-combo messages). Apples, cans, and pretend poop have distinct reaction pictures;
-poop visibly lands on the animal and cans become silly tin hats.
+Switch **EN / CS** for full English/Czech localization. Czech is the default
+for new visitors; an explicitly saved language choice is remembered.
+Consecutive hits show rotating jokes (including 18 Czech combo messages) below
+the field, where they cannot cover targets. Apples, cans, and pretend poop have
+distinct reactions; poop lands on the animal and cans become silly tin hats.
 
 Each round rotates through five illustrated real-world settings: Prague–Troja,
 Pec pod Sněžkou in the Krkonoše mountains, Dubrovnik's coast, the Bohemian
 Paradise meadows, and Mikulov. These are stylized scenes, not geographic
 reconstructions. Tree positions and target layouts change with the setting.
 
-Current temperature, conditions, and day/night come from
+Current temperature, conditions, day/night, and wind come from
 [Open-Meteo](https://open-meteo.com/) model data for each location's fixed
-coordinates. Rain, snow, fog, clouds, and night affect the scene; weather is
-cached for ten minutes and refreshed on subsequent visits/rounds. No player
-geolocation is requested. On failure, the UI explicitly shows unavailable
-weather and neutral scenery, never invented current conditions. Open-Meteo's
+coordinates. Rain, snow, fog, clouds, and night affect the scene, while wind
+moves clouds and leaves and waves animate at the seaside. Ambient animation
+pauses with the game. Weather is cached for ten minutes and refreshed on
+subsequent visits/rounds. No player geolocation is requested. On failure, the UI
+explicitly shows unavailable weather and neutral scenery, never invented
+current conditions. Open-Meteo's
 free noncommercial API has [usage limits and attribution requirements](https://open-meteo.com/en/terms).
 
 ## Development
@@ -62,26 +67,36 @@ full rounds, server saves, and save failure/retry. Unit tests cover simulation
 rules, validation, and concurrent record updates. Browser tests mock the record
 API; verify the real API separately after deployment.
 
-## Server-side record
+## Server-side record and leaderboard
 
-The shared **orchard record** is persisted in Azure Table Storage, not browser
-storage. The anonymous API uses managed Azure Functions on Static Web Apps:
+The shared **orchard record** and top 10 are persisted in Azure Table Storage,
+not browser storage. After a qualifying round, the player may enter a public
+nickname of up to 20 characters. Zero scores do not qualify; when the top 10
+is full, a score must exceed the lowest score, so existing ties keep their
+places. The server checks qualification again on submission. Nicknames are
+visible to everyone, so players should avoid sharing personal information.
+The anonymous API uses managed Azure Functions on Static Web Apps:
 
 | Route | Request | Response |
 |---|---|---|
-| `GET /api/scores` | None | `{ "best": 1250 }` |
-| `POST /api/scores` | `{ "score": 1500 }` | `{ "best": 1500 }` |
+| `GET /api/scores` | None | `{ "best": 1250, "leaderboard": [] }` |
+| `POST /api/scores` | `{ "score": 1500 }` | `{ "best": 1500, "leaderboard": [], "qualified": true }` |
+| `POST /api/scores` | `{ "score": 1500, "name": "Eva", "submissionId": "0123456789abcdef0123456789abcdef" }` | `{ "best": 1500, "leaderboard": [{ "name": "Eva", "score": 1500 }], "qualified": true }` |
 
 Provision table `orchardrecords` and configure the server-only app setting
-`ORCHARD_STORAGE_CONNECTION_STRING`. The app stores a single record; conditional
-ETag writes prevent concurrent submissions from lowering it. Invalid scores
-return 400; storage failures return 503 and the game displays a retry action.
-The player's personal best is separately cached on their device. No account,
-personal information, analytics, third-party fonts, or external game assets.
+`ORCHARD_STORAGE_CONNECTION_STRING`. The existing shared record is retained
+when the leaderboard is added; previous scores have no associated names.
+Both values share a single row, and conditional ETag writes preserve concurrent
+submissions. A random submission ID makes retries idempotent. Invalid scores or
+names return 400, conflicting reuse of an ID returns 409, and storage failures
+return 503 with a retry action. The player's personal best is separately cached
+on their device. No account, analytics, third-party fonts, or external game
+assets are required.
 
 This is a casual, anonymous game: score shape/range are checked, but scores are
-client-reported, **not cheat-proof**. Do not use the record for prizes or ranked
-competition without server-authoritative gameplay and abuse protection.
+client-reported, **not cheat-proof**. Do not use the record or leaderboard for
+prizes or ranked competition without server-authoritative gameplay and abuse
+protection.
 
 ## Azure hosting and cost
 

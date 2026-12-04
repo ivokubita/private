@@ -1,6 +1,6 @@
 import './style.css';
-import { Game, ITEMS, FLIGHT_SECONDS, SCENES } from './game.ts';
-import type { Item } from './game.ts';
+import { Game, ITEMS, FLIGHT_SECONDS, SCENES, isFlyingSpecies } from './game.ts';
+import type { Item, Reaction, Species } from './game.ts';
 import { getLocale, setLocale, t, isMessageKey, funnyMessage } from './i18n.ts';
 import type { MessageKey } from './i18n.ts';
 import { fetchWeather } from './weather.ts';
@@ -8,10 +8,8 @@ import type { Weather } from './weather.ts';
 
 try {
   const preference = localStorage.getItem('orchard-language');
-  if (preference === 'cs' || (!preference && navigator.language.toLowerCase().startsWith('cs'))) setLocale('cs');
-} catch {
-  if (navigator.language.toLowerCase().startsWith('cs')) setLocale('cs');
-}
+  if (preference === 'cs' || preference === 'en') setLocale(preference);
+} catch { /* The Czech default also works without device storage. */ }
 
 function text(key: MessageKey): string {
   return `<span data-i18n="${key}">${t(key)}</span>`;
@@ -21,6 +19,9 @@ const itemKeys = {
   can: { tag: 'canTag', name: 'canName', description: 'canDescription' },
   poop: { tag: 'poopTag', name: 'poopName', description: 'poopDescription' },
 } as const;
+const targetKeys: Record<Species, MessageKey> = {
+  cat: 'catTarget', bird: 'birdTarget', monkey: 'monkeyTarget', bat: 'batTarget', crocodile: 'crocodileTarget',
+};
 
 const icons = {
   leaf: '<path d="M19 3C8 2 3 7 5 14c2 6 13 5 14-11Z"/><path d="m3 21 12-13"/>',
@@ -44,11 +45,12 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <header class="site-header">
       <a class="brand" href="./" data-i18n-aria="brandHome" aria-label="${t('brandHome')}">
         <span class="brand-mark">${icon('leaf')}</span>
-        <span>ORCHARD<span class="brand-second">MISCHIEF<span class="brand-period">.</span></span></span>
+        <span>SEJMI<span class="brand-second">KOČKU<span class="brand-period">.</span></span></span>
       </a>
       <nav data-i18n-aria="mainNavigation" aria-label="${t('mainNavigation')}">
         <span class="nav-active" data-i18n="orchard">${t('orchard')}</span>
         <button class="nav-help" id="help" data-i18n-aria="help" aria-label="${t('help')}">${icon('question')}${text('help')}</button>
+        <button class="nav-help" id="show-leaderboard" data-i18n-aria="leaderboardNav" aria-label="${t('leaderboardNav')}">${icon('trophy')}${text('leaderboardNav')}</button>
       </nav>
       <div class="header-actions"><div class="language-switch" role="group" data-i18n-aria="language" aria-label="${t('language')}"><button data-locale="en" aria-label="English" aria-pressed="${getLocale() === 'en'}">EN</button><button data-locale="cs" aria-label="Čeština" aria-pressed="${getLocale() === 'cs'}">CS</button></div><span class="free-tag"><span></span>${text('freeTag')}</span></div>
     </header>
@@ -65,6 +67,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <section class="game-panel" data-i18n-aria="gameRegion" aria-label="${t('gameRegion')}">
           <div class="stage" id="stage">
             <div class="landscape" aria-hidden="true"></div>
+            <div class="ambience" aria-hidden="true">
+              <span class="ambient-cloud"></span><span class="ambient-cloud"></span>
+              <span class="ambient-leaf"></span><span class="ambient-leaf"></span><span class="ambient-leaf"></span>
+              <span class="ambient-wave"></span>
+            </div>
             <canvas id="game" tabindex="0" data-i18n-aria="canvasLabel" aria-label="${t('canvasLabel')}"></canvas>
             <div id="target-buttons" class="target-buttons" data-i18n-aria="targetsLabel" aria-label="${t('targetsLabel')}"></div>
             <div class="hud">
@@ -73,9 +80,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
               <div class="stat best-stat">${icon('trophy')}<div><span class="stat-label" data-i18n="best">${t('best')}</span><strong id="best">0000</strong></div></div>
               <button id="pause" class="field-button" data-i18n-aria="pause" aria-label="${t('pause')}" disabled>${icon('pause')}</button>
             </div>
-            <div id="combo" class="combo-pill" hidden>${icon('bolt')}<div><span id="combo-count"></span><strong id="combo-message"></strong></div></div>
-            <div class="scene-location" id="scene-location" hidden></div>
-
             <div id="intro" class="intro-overlay">
               <span class="scene-label"><span></span>${text('welcome')}</span>
               <h2 data-i18n-html="hero">${t('hero')}</h2>
@@ -99,11 +103,19 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
                 <div class="result-score" id="result-score">0</div><span class="result-score-label" data-i18n="resultPoints">${t('resultPoints')}</span>
                 <div class="result-stats"><div><strong id="result-hits">0</strong><span data-i18n="resultHits">${t('resultHits')}</span></div><div><strong id="result-accuracy">0%</strong><span data-i18n="resultAccuracy">${t('resultAccuracy')}</span></div><div><strong id="result-combo">0</strong><span data-i18n="resultCombo">${t('resultCombo')}</span></div></div>
                 <p id="save-status" class="save-status" role="status"></p><button id="retry-save" class="text-button" data-i18n="retrySave" hidden>${t('retrySave')}</button>
+                <form id="leaderboard-form" class="leaderboard-form" hidden novalidate>
+                  <strong data-i18n="leaderboardQualified">${t('leaderboardQualified')}</strong>
+                  <label for="leaderboard-name" data-i18n="leaderboardName">${t('leaderboardName')}</label>
+                  <input id="leaderboard-name" name="name" maxlength="20" autocomplete="nickname" required />
+                  <div class="leaderboard-form-actions"><button id="submit-score" class="primary-button" type="submit" data-i18n="leaderboardSubmit">${t('leaderboardSubmit')}</button><button id="skip-score" class="text-button" type="button" data-i18n="leaderboardSkip">${t('leaderboardSkip')}</button></div>
+                </form>
+                <p id="leaderboard-submit-status" class="leaderboard-submit-status" role="status"></p>
                 <button id="restart" class="primary-button">${text('restart')}${icon('arrow')}</button>
+                <button id="results-leaderboard" class="text-button" data-i18n="leaderboardShow">${t('leaderboardShow')}</button>
               </div>
             </div>
           </div>
-          <div class="field-footer"><span><span class="live-dot"></span><span id="feedback" role="status">${t('quiet')}</span></span><a class="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a><button class="sound-button" id="sound" aria-label="${t('turnSoundOn')}" aria-pressed="false">${icon('muted')}<span>${t('soundOff')}</span></button></div>
+          <div class="field-footer"><div class="field-messages"><div class="feedback-line"><span class="live-dot"></span><span id="feedback" role="status">${t('quiet')}</span></div><div id="combo" class="combo-pill" hidden>${icon('bolt')}<span id="combo-count"></span><strong id="combo-message"></strong></div><div class="scene-location" id="scene-location" hidden></div></div><div class="field-controls"><a class="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a><button class="sound-button" id="sound" aria-label="${t('turnSoundOn')}" aria-pressed="false">${icon('muted')}<span>${t('soundOff')}</span></button></div></div>
         </section>
 
         <aside class="toolkit" data-i18n-aria="selectItem" aria-label="${t('selectItem')}">
@@ -125,6 +137,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </div>
 
   <dialog id="help-dialog" aria-labelledby="help-title"><button id="close-help" class="dialog-close" data-i18n-aria="helpClose" aria-label="${t('helpClose')}">${icon('close')}</button><span class="card-eyebrow" data-i18n="helpEyebrow">${t('helpEyebrow')}</span><h2 id="help-title" data-i18n-html="helpHeading">${t('helpHeading')}</h2><p data-i18n-html="helpIntro">${t('helpIntro')}</p><ol><li data-i18n-html="helpItem">${t('helpItem')}</li><li data-i18n-html="helpAim">${t('helpAim')}</li><li data-i18n-html="helpStreak">${t('helpStreak')}</li></ol><p class="keyboard-note" data-i18n-html="helpKeyboard">${t('helpKeyboard')}</p><p class="keyboard-note" data-i18n="helpStorage">${t('helpStorage')}</p><button id="got-it" class="primary-button">${text('gotIt')}${icon('arrow')}</button></dialog>
+  <dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title"><button id="close-leaderboard" class="dialog-close" data-i18n-aria="leaderboardClose" aria-label="${t('leaderboardClose')}">${icon('close')}</button><span class="card-eyebrow" data-i18n="leaderboardNav">${t('leaderboardNav')}</span><h2 id="leaderboard-title" data-i18n="leaderboardTitle">${t('leaderboardTitle')}</h2><p data-i18n="leaderboardDescription">${t('leaderboardDescription')}</p><p id="leaderboard-state" role="status">${t('leaderboardLoading')}</p><ol id="leaderboard-list" class="leaderboard-list"></ol><button id="retry-leaderboard" class="text-button" data-i18n="retry" hidden>${t('retry')}</button></dialog>
 `;
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -141,6 +154,7 @@ if (!context) throw new Error('This game needs a browser with Canvas 2D support.
 const ctx = context;
 const targetButtons = element<HTMLDivElement>('#target-buttons');
 const dialog = element<HTMLDialogElement>('#help-dialog');
+const leaderboardDialog = element<HTMLDialogElement>('#leaderboard-dialog');
 const images = new Map<string, HTMLImageElement>();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let width = 1000;
@@ -153,6 +167,7 @@ let aim = { x: 0.6, y: 0.45 };
 let aiming = false;
 let pointerId: number | null = null;
 let lastFrame = 0;
+let visualTime = 0;
 let lastUI = '';
 let lastHits = 0;
 let helpPaused = false;
@@ -169,6 +184,13 @@ let artworkReady = false;
 let weather: Weather | null = null;
 let weatherFailed = false;
 let weatherGeneration = 0;
+let leaderboardReadGeneration = 0;
+let leaderboardPaused = false;
+let leaderboardMessage: MessageKey | null = null;
+let leaderboardState: MessageKey | null = 'leaderboardLoading';
+let submissionId: string | null = null;
+let submissionName: string | null = null;
+let leaderboardDismissed = false;
 
 function weatherSummary(): string {
   return weather ? `${Math.round(weather.temperature)} °C · ${t(weather.condition)}${weather.isDay ? '' : ` · ${t('night')}`}` :
@@ -182,6 +204,9 @@ async function updateWeather(): Promise<void> {
   weatherFailed = false;
   stage.dataset.weather = 'unknown';
   stage.dataset.night = 'false';
+  stage.dataset.wind = 'unknown';
+  stage.style.removeProperty('--cloud-duration');
+  stage.style.removeProperty('--leaf-duration');
   lastUI = '';
   renderUI();
   try {
@@ -190,6 +215,12 @@ async function updateWeather(): Promise<void> {
     weather = result;
     stage.dataset.weather = weather.condition;
     stage.dataset.night = String(!weather.isDay);
+    const horizontalWind = -Math.sin(weather.windDirection * Math.PI / 180);
+    stage.dataset.wind = weather.windSpeed < 1 || Math.abs(horizontalWind) < 0.1
+      ? 'calm' : horizontalWind > 0 ? 'east' : 'west';
+    const drift = Math.min(45, weather.windSpeed * Math.abs(horizontalWind));
+    stage.style.setProperty('--cloud-duration', `${Math.max(16, 70 - drift)}s`);
+    stage.style.setProperty('--leaf-duration', `${Math.max(3, 10 - drift / 6)}s`);
   } catch {
     if (generation !== weatherGeneration) return;
     weatherFailed = true;
@@ -219,61 +250,160 @@ function persistBest(): void {
   catch { storageNotice('storageFailed'); }
 }
 
-async function scoreRequest(score?: number): Promise<number> {
+interface LeaderboardEntry { name: string; score: number }
+interface ScoreResponse { best: number; leaderboard: LeaderboardEntry[]; qualified?: boolean }
+interface ScoreSubmission { score: number; name?: string; submissionId?: string }
+let leaderboardEntries: LeaderboardEntry[] = [];
+
+function validScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 120000 && value % 50 === 0;
+}
+
+async function scoreRequest(submission?: ScoreSubmission): Promise<ScoreResponse> {
   const response = await fetch('/api/scores', {
-    method: score === undefined ? 'GET' : 'POST',
-    headers: score === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: score === undefined ? undefined : JSON.stringify({ score }),
+    method: submission === undefined ? 'GET' : 'POST',
+    headers: submission === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: submission === undefined ? undefined : JSON.stringify(submission),
     signal: AbortSignal.timeout(10000),
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(`Record service returned ${response.status}.`);
   const result: unknown = await response.json();
   if (typeof result !== 'object' || result === null || !('best' in result) ||
-      typeof result.best !== 'number' || !Number.isInteger(result.best) || result.best < 0 || result.best > 120000) {
-    throw new Error('The record service returned an invalid score.');
+      !validScore(result.best) || !('leaderboard' in result) || !Array.isArray(result.leaderboard) ||
+      result.leaderboard.length > 10 || (submission !== undefined && (!('qualified' in result) || typeof result.qualified !== 'boolean'))) {
+    throw new Error('The record service returned an invalid leaderboard.');
   }
-  return result.best;
+  let previous = result.best;
+  const entries: LeaderboardEntry[] = result.leaderboard.map((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null || !('name' in entry) ||
+        typeof entry.name !== 'string' || entry.name.length < 1 || entry.name.length > 20 ||
+        !('score' in entry) || !validScore(entry.score) || entry.score === 0 || entry.score > previous) {
+      throw new Error('The record service returned an invalid leaderboard entry.');
+    }
+    previous = entry.score;
+    return { name: entry.name, score: entry.score };
+  });
+  return {
+    best: result.best,
+    leaderboard: entries,
+    qualified: 'qualified' in result && typeof result.qualified === 'boolean' ? result.qualified : undefined,
+  };
 }
 
-function displayServerRecord(value: number): void {
-  serverBest = Math.max(serverBest ?? 0, value);
+function renderLeaderboard(): void {
+  const list = element<HTMLOListElement>('#leaderboard-list');
+  list.replaceChildren(...leaderboardEntries.map((entry) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    const score = document.createElement('strong');
+    name.textContent = entry.name;
+    score.textContent = entry.score.toLocaleString(getLocale() === 'cs' ? 'cs-CZ' : 'en-US');
+    row.append(name, score);
+    return row;
+  }));
+  element('#leaderboard-state').textContent = leaderboardState ? t(leaderboardState) : '';
+  element('#retry-leaderboard').hidden = leaderboardState !== 'leaderboardUnavailable';
+}
+
+function displayServerRecord(result: ScoreResponse): void {
+  serverBest = Math.max(serverBest ?? 0, result.best);
   element('#server-best').textContent = format(serverBest);
   recordMessage = 'recordSynced';
   element('#record-status').textContent = t(recordMessage);
   element('#retry-record').hidden = true;
+  leaderboardEntries = result.leaderboard;
+  leaderboardState = leaderboardEntries.length ? null : 'leaderboardEmpty';
+  renderLeaderboard();
 }
 
 async function loadRecord(): Promise<void> {
+  const generation = ++leaderboardReadGeneration;
   recordMessage = 'recordLoading';
   element('#record-status').textContent = t(recordMessage);
   element('#retry-record').hidden = true;
-  try { displayServerRecord(await scoreRequest()); }
+  leaderboardState = 'leaderboardLoading';
+  renderLeaderboard();
+  try {
+    const result = await scoreRequest();
+    if (generation === leaderboardReadGeneration) displayServerRecord(result);
+  }
   catch {
+    if (generation !== leaderboardReadGeneration) return;
     recordMessage = 'recordUnavailable';
     element('#record-status').textContent = t(recordMessage);
     element('#retry-record').hidden = false;
+    leaderboardState = 'leaderboardUnavailable';
+    renderLeaderboard();
   }
+}
+
+function qualifiesForLeaderboard(score: number, entries: LeaderboardEntry[]): boolean {
+  return score > 0 && (entries.length < 10 || score > entries[entries.length - 1].score);
 }
 
 async function saveRecord(): Promise<void> {
   const generation = ++saveGeneration;
   const score = Math.max(best, savedScore ?? game.score);
+  const roundScore = game.score;
   saveMessage = 'saving';
   element('#save-status').textContent = t(saveMessage);
   element('#retry-save').hidden = true;
   try {
-    displayServerRecord(await scoreRequest(score));
+    const result = await scoreRequest({ score });
     if (generation !== saveGeneration) return;
+    leaderboardReadGeneration++;
+    displayServerRecord(result);
     saveMessage = 'saved';
     element('#save-status').textContent = t(saveMessage);
     savedScore = null;
+    if (!leaderboardDismissed && game.phase === 'results' && qualifiesForLeaderboard(roundScore, result.leaderboard)) {
+      element('#leaderboard-form').hidden = false;
+    }
   } catch {
     if (generation !== saveGeneration) return;
     savedScore = score;
     saveMessage = 'saveFailed';
     element('#save-status').textContent = t(saveMessage);
     element('#retry-save').hidden = false;
+  }
+}
+
+function showLeaderboardMessage(message: MessageKey | null): void {
+  leaderboardMessage = message;
+  element('#leaderboard-submit-status').textContent = message ? t(message) : '';
+}
+
+async function submitLeaderboard(): Promise<void> {
+  const input = element<HTMLInputElement>('#leaderboard-name');
+  const name = input.value.normalize('NFC').trim();
+  if (!name || name.length > 20 || /[\u0000-\u001f\u007f-\u009f]/.test(name)) {
+    showLeaderboardMessage('leaderboardNameInvalid');
+    input.focus();
+    return;
+  }
+  const generation = saveGeneration;
+  const button = element<HTMLButtonElement>('#submit-score');
+  button.disabled = true;
+  showLeaderboardMessage('leaderboardSaving');
+  try {
+    if (!submissionId) {
+      submissionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      submissionName = name;
+      input.readOnly = true;
+    }
+    if (!submissionName || !submissionId) throw new Error('Missing leaderboard submission details.');
+    const result = await scoreRequest({ score: game.score, name: submissionName, submissionId });
+    if (generation !== saveGeneration) return;
+    leaderboardReadGeneration++;
+    displayServerRecord(result);
+    leaderboardDismissed = true;
+    element('#leaderboard-form').hidden = true;
+    showLeaderboardMessage(result.qualified ? 'leaderboardSaved' : 'leaderboardMissed');
+  } catch {
+    if (generation === saveGeneration) showLeaderboardMessage('leaderboardSaveFailed');
+  } finally {
+    if (generation === saveGeneration) button.disabled = false;
   }
 }
 
@@ -310,6 +440,8 @@ function localize(): void {
   element('#start').innerHTML = artworkReady ? `${t('start')}${icon('arrow')}` : t('loading');
   element('#record-status').textContent = t(recordMessage);
   if (saveMessage) element('#save-status').textContent = t(saveMessage);
+  if (leaderboardMessage) element('#leaderboard-submit-status').textContent = t(leaderboardMessage);
+  renderLeaderboard();
   if (noticeMessage) element('#storage-notice').textContent = t(noticeMessage);
   element('#result-title').textContent = t(resultHeading);
   element('#result-message').textContent = game.hits === 0 ? t('resultNoHitsDescription') : t('resultDescription', { count: game.stolen });
@@ -346,8 +478,65 @@ function beep(hit = false): void {
   oscillator.stop(audio.currentTime + 0.17);
 }
 
+function playImpact(item: Item): void {
+  if (!sound || !audio) return;
+  if (item === 'apple') { beep(true); return; }
+  const now = audio.currentTime;
+  if (item === 'poop') {
+    const length = Math.ceil(audio.sampleRate * 0.16);
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 1.5;
+    const noise = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const volume = audio.createGain();
+    noise.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = 1400;
+    volume.gain.setValueAtTime(0.18, now);
+    volume.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    noise.connect(filter);
+    filter.connect(volume);
+    volume.connect(audio.destination);
+    noise.start(now);
+    noise.stop(now + 0.16);
+    const thump = audio.createOscillator();
+    const thumpVolume = audio.createGain();
+    thump.frequency.setValueAtTime(190, now);
+    thump.frequency.exponentialRampToValueAtTime(65, now + 0.13);
+    thumpVolume.gain.setValueAtTime(0.1, now);
+    thumpVolume.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    thump.connect(thumpVolume);
+    thumpVolume.connect(audio.destination);
+    thump.start(now);
+    thump.stop(now + 0.14);
+  } else {
+    for (const [frequency, duration] of [[930, 0.42], [1510, 0.26], [2620, 0.14]]) {
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.type = 'sine';
+      tone.frequency.setValueAtTime(frequency, now);
+      volume.gain.setValueAtTime(0.055, now);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      tone.connect(volume);
+      volume.connect(audio.destination);
+      tone.start(now);
+      tone.stop(now + duration);
+    }
+  }
+}
+
 function begin(): void {
   saveGeneration++;
+  submissionId = null;
+  submissionName = null;
+  leaderboardDismissed = false;
+  element('#leaderboard-form').hidden = true;
+  const nameInput = element<HTMLInputElement>('#leaderboard-name');
+  nameInput.value = '';
+  nameInput.readOnly = false;
+  element<HTMLButtonElement>('#submit-score').disabled = false;
+  showLeaderboardMessage(null);
   game.start();
   void updateWeather();
   previousCombo = 0;
@@ -363,6 +552,16 @@ element('#pause').addEventListener('click', () => { game.pause(); renderUI(); el
 element('#resume').addEventListener('click', () => { game.resume(); lastFrame = performance.now(); renderUI(); canvas.focus({ preventScroll: true }); });
 element('#retry-record').addEventListener('click', () => { void loadRecord(); });
 element('#retry-save').addEventListener('click', () => { void saveRecord(); });
+element('#leaderboard-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void submitLeaderboard();
+});
+element('#skip-score').addEventListener('click', () => {
+  leaderboardDismissed = true;
+  element('#leaderboard-form').hidden = true;
+  showLeaderboardMessage(null);
+});
+element('#retry-leaderboard').addEventListener('click', () => { void loadRecord(); });
 document.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((button) => {
   button.addEventListener('click', () => {
     const item = ITEMS.find((entry) => entry.id === button.dataset.item);
@@ -372,7 +571,9 @@ document.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((button) => 
 element('#sound').addEventListener('click', () => {
   void (async () => {
     try {
-      if (!audio) audio = new AudioContext();
+      const AudioConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioConstructor) throw new Error('Web Audio is not available.');
+      if (!audio) audio = new AudioConstructor();
       if (audio.state === 'suspended') await audio.resume();
       sound = !sound;
       const button = element('#sound');
@@ -398,13 +599,28 @@ dialog.addEventListener('close', () => {
   helpPaused = false;
   renderUI();
 });
+function openLeaderboard(): void {
+  leaderboardPaused = game.phase === 'playing';
+  game.pause();
+  renderUI();
+  leaderboardDialog.showModal();
+  void loadRecord();
+}
+element('#show-leaderboard').addEventListener('click', openLeaderboard);
+element('#results-leaderboard').addEventListener('click', openLeaderboard);
+element('#close-leaderboard').addEventListener('click', () => leaderboardDialog.close());
+leaderboardDialog.addEventListener('close', () => {
+  if (leaderboardPaused) { game.resume(); lastFrame = performance.now(); }
+  leaderboardPaused = false;
+  renderUI();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { game.pause(); aiming = false; pointerId = null; renderUI(); }
   lastFrame = performance.now();
 });
 window.addEventListener('blur', () => { game.pause(); aiming = false; pointerId = null; renderUI(); });
 window.addEventListener('keydown', (event) => {
-  if (dialog.open) return;
+  if (dialog.open || leaderboardDialog.open || event.target instanceof HTMLInputElement) return;
   const choice = ITEMS[Number(event.key) - 1];
   if (choice) select(choice.id);
   if (event.key.toLowerCase() === 'p' && (game.phase === 'playing' || game.phase === 'paused')) {
@@ -486,8 +702,9 @@ function renderTargets(time: number): void {
     existing.add(target.id);
     const appear = Math.min(1, target.age / 0.17, (target.lifetime - target.age) / 0.22);
     const baseSize = Math.min(width * 0.2, height * 0.23, 144);
-    const size = baseSize * (target.species === 'bird' ? 0.92 : 1);
-    const bob = reducedMotion.matches ? 0 : Math.sin(time * (target.species === 'bird' ? 9 : 3) + target.id) * (target.species === 'bird' ? 5 : 2);
+    const flying = isFlyingSpecies(target.species);
+    const size = baseSize * (flying ? 0.92 : 1);
+    const bob = reducedMotion.matches ? 0 : Math.sin(time * (flying ? 9 : 3) + target.id) * (flying ? 5 : 2);
     const x = target.x * width;
     const y = target.y * height + bob + (1 - appear) * 24;
     const shadowWidth = size * 0.3;
@@ -514,12 +731,12 @@ function renderTargets(time: number): void {
       button.addEventListener('click', (event) => {
         if (event.detail === 0) {
           const current = game.targets.find((candidate) => candidate.id === target.id);
-          if (current) shoot(current.x + (current.species === 'bird' ? current.direction * 0.065 * FLIGHT_SECONDS : 0), current.y);
+          if (current) shoot(current.x + (isFlyingSpecies(current.species) ? current.direction * 0.065 * FLIGHT_SECONDS : 0), current.y);
         }
       });
       targetButtons.append(button);
     }
-    button.setAttribute('aria-label', t(target.species === 'cat' ? 'catTarget' : 'birdTarget'));
+    button.setAttribute('aria-label', t(targetKeys[target.species]));
     button.style.left = `${x}px`;
     button.style.top = `${y}px`;
     button.style.width = `${Math.max(48, size * 0.85)}px`;
@@ -531,11 +748,54 @@ function renderTargets(time: number): void {
   });
 }
 
+function drawNewAnimalReaction(reaction: Reaction, x: number, y: number, size: number, rotation: number, alpha: number): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = reaction.item === 'can' ? '#c6ddd3' : reaction.item === 'poop' ? '#e1cf9b' : '#ffda65';
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.beginPath();
+  for (let point = 0; point < 24; point++) {
+    const angle = point * Math.PI / 12;
+    const radius = size * (point % 2 ? 0.39 : 0.53);
+    const px = Math.cos(angle) * radius;
+    const py = Math.sin(angle) * radius;
+    if (point === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  drawImage(reaction.species, x, y, size * 0.88, rotation, alpha);
+  if (reaction.item !== 'apple') {
+    drawImage(reaction.item, x, y - size * 0.29, size * 0.42, rotation - 0.2, alpha);
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  const top = size * (reaction.species === 'crocodile' ? -0.2 : -0.16);
+  ctx.fillStyle = '#263d36';
+  ctx.strokeStyle = '#fff5d8';
+  ctx.lineWidth = Math.max(2, size * 0.022);
+  for (const left of [-0.29, 0.03]) {
+    ctx.beginPath();
+    ctx.roundRect(size * left, top, size * 0.26, size * 0.14, size * 0.03);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.03, top + size * 0.05);
+  ctx.lineTo(size * 0.03, top + size * 0.05);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function render(time: number): void {
   ctx.clearRect(0, 0, width, height);
   if (weather && ['rain', 'snow', 'storm'].includes(weather.condition)) {
     const snowy = weather.condition === 'snow';
-    const animationTime = reducedMotion.matches || game.phase === 'paused' ? 0 : time;
+    const animationTime = reducedMotion.matches ? 0 : time;
     ctx.save();
     ctx.strokeStyle = 'rgba(230, 242, 240, .5)';
     ctx.fillStyle = 'rgba(249, 249, 240, .8)';
@@ -564,26 +824,13 @@ function render(time: number): void {
     const size = Math.min(width * 0.25, 176) * (1 + Math.sin(progress * Math.PI) * 0.08);
     const x = reaction.x * width;
     const y = reaction.y * height - progress * (reducedMotion.matches ? 0 : 38);
-    const art = `${reaction.species}-${reaction.item === 'apple' ? 'hit' : reaction.item}`;
-    drawImage(art, x, y, size, reducedMotion.matches ? 0 : Math.sin(progress * 12) * 0.08, alpha);
-    const caption = reaction.item === 'apple' ? t(reaction.caption) : funnyMessage(reaction.item, reaction.id);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.textAlign = 'center';
-    const captionSize = Math.min(width * 0.033, 25, width * 0.35 / (caption.length * 0.6));
-    ctx.font = `900 ${Math.max(9, captionSize)}px "Trebuchet MS", sans-serif`;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#fff6db';
-    ctx.strokeText(caption, x, y - size * 0.51);
-    ctx.fillStyle = '#334935';
-    ctx.fillText(caption, x, y - size * 0.51);
-    ctx.font = '900 24px "Trebuchet MS", sans-serif';
-    ctx.strokeText(`+${reaction.points}`, x, y + size * 0.65);
-    ctx.fillStyle = '#fff3b4';
-    ctx.strokeStyle = '#486139';
-    ctx.strokeText(`+${reaction.points}`, x, y + size * 0.65);
-    ctx.fillText(`+${reaction.points}`, x, y + size * 0.65);
-    ctx.restore();
+    const rotation = reducedMotion.matches ? 0 : Math.sin(progress * 12) * 0.08;
+    if (reaction.species === 'cat' || reaction.species === 'bird') {
+      const art = `${reaction.species}-${reaction.item === 'apple' ? 'hit' : reaction.item}`;
+      drawImage(art, x, y, size, rotation, alpha);
+    } else {
+      drawNewAnimalReaction(reaction, x, y, size, rotation, alpha);
+    }
   }
   for (const shot of game.shots) {
     const progress = shot.age / FLIGHT_SECONDS;
@@ -623,10 +870,18 @@ function renderUI(): void {
   element('#pause-overlay').hidden = game.phase !== 'paused';
   element('#results').hidden = game.phase !== 'results';
   element<HTMLButtonElement>('#pause').disabled = game.phase !== 'playing';
-  element('#feedback').textContent = t(game.feedback, { points: game.feedbackPoints });
+  const reaction = game.reactions.at(-1);
+  const hit = game.feedback.endsWith('Tagged');
+  const caption = reaction && hit
+    ? reaction.item === 'apple' ? t(reaction.caption) : funnyMessage(reaction.item, reaction.id)
+    : '';
+  element('#feedback').textContent = `${t(game.feedback, { points: game.feedbackPoints })}${caption ? ` · ${caption}` : ''}`;
   element('#held-item').hidden = game.phase === 'results' || game.phase === 'paused';
   stage.classList.toggle('is-playing', game.phase !== 'ready');
+  stage.classList.toggle('has-results', game.phase === 'results');
+  stage.dataset.paused = String(game.phase === 'paused' || game.phase === 'results');
   document.body.classList.toggle('round-active', game.phase !== 'ready');
+  if (game.phase !== uiPhase) resize();
   const scene = SCENES[Math.max(0, game.sceneIndex)];
   stage.dataset.scene = scene.id;
   element('#scene-location').hidden = game.phase === 'paused' || game.phase === 'results';
@@ -639,7 +894,7 @@ function renderUI(): void {
   previousCombo = game.combo;
   element('#combo-count').textContent = `${t('streak', { count: game.combo })}${game.combo >= 4 ? ` · ${t('multiplier', { count: Math.min(4, 1 + Math.floor((game.combo - 1) / 3)) })}` : ''}`;
   element('#combo-message').textContent = funnyMessage('combo', Math.max(0, comboMessageIndex));
-  if (game.hits > lastHits) beep(true);
+  if (game.hits > lastHits && reaction) playImpact(reaction.item);
   lastHits = game.hits;
   if (game.phase === 'results' && uiPhase !== 'results') {
     const newBest = game.score > best;
@@ -663,20 +918,21 @@ function frame(): void {
   const timestamp = performance.now();
   let delta = lastFrame ? Math.min(Math.max(0, (timestamp - lastFrame) / 1000), game.remaining) : 0;
   lastFrame = timestamp;
+  if (game.phase === 'playing' || game.phase === 'ready') visualTime += delta;
   // Fixed steps preserve flight/collision behavior without slowing the round on low-FPS phones.
   while (delta > 0 && game.phase === 'playing') {
     const step = Math.min(delta, 0.05);
     game.update(step);
     delta -= step;
   }
-  render(timestamp / 1000);
+  render(visualTime);
   renderUI();
   requestAnimationFrame(frame);
 }
 
 async function boot(): Promise<void> {
   try {
-    await Promise.all(['apple', 'can', 'poop', 'cat', 'bird', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
+    await Promise.all(['apple', 'can', 'poop', 'cat', 'bird', 'monkey', 'bat', 'crocodile', 'cat-hit', 'bird-hit', 'cat-poop', 'bird-poop', 'cat-can', 'bird-can'].map(async (name) => {
       const image = new Image();
       image.src = `/art/${name}.svg`;
       await image.decode();

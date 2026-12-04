@@ -17,8 +17,8 @@ test('Czech translates every message, interpolates score data, and has varied lo
 });
 
 test('current real-location weather controls rain, snow, fog, thunderstorms and day/night', () => {
-  assert.deepEqual(parseWeather({ current: { temperature_2m: -3.2, weather_code: 73, is_day: 0 } }), {
-    temperature: -3.2, condition: 'snow', isDay: false,
+  assert.deepEqual(parseWeather({ current: { temperature_2m: -3.2, weather_code: 73, is_day: 0, wind_speed_10m: 12, wind_direction_10m: 270 } }), {
+    temperature: -3.2, condition: 'snow', isDay: false, windSpeed: 12, windDirection: 270,
   });
   assert.equal(conditionForCode(0), 'clear');
   assert.equal(conditionForCode(3), 'cloudy');
@@ -28,7 +28,13 @@ test('current real-location weather controls rain, snow, fog, thunderstorms and 
 });
 
 test('invalid weather is surfaced rather than invented or silently treated as sunshine', () => {
-  for (const value of [null, {}, { current: {} }, { current: { temperature_2m: null, weather_code: 0, is_day: 1 } }, { current: { temperature_2m: 12, weather_code: 999, is_day: 1 } }]) {
+  for (const value of [
+    null, {}, { current: {} },
+    { current: { temperature_2m: null, weather_code: 0, is_day: 1, wind_speed_10m: 2, wind_direction_10m: 90 } },
+    { current: { temperature_2m: 12, weather_code: 999, is_day: 1, wind_speed_10m: 2, wind_direction_10m: 90 } },
+    { current: { temperature_2m: 12, weather_code: 0, is_day: 1, wind_speed_10m: -1, wind_direction_10m: 90 } },
+    { current: { temperature_2m: 12, weather_code: 0, is_day: 1, wind_speed_10m: 2, wind_direction_10m: 361 } },
+  ]) {
     assert.throws(() => parseWeather(value));
   }
 });

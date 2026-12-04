@@ -3,6 +3,8 @@ export interface Weather {
   temperature: number;
   condition: WeatherCondition;
   isDay: boolean;
+  windSpeed: number;
+  windDirection: number;
 }
 
 export function conditionForCode(code: number): WeatherCondition {
@@ -24,13 +26,19 @@ export function parseWeather(payload: unknown): Weather {
   if (!('temperature_2m' in current) || typeof current.temperature_2m !== 'number' ||
       !Number.isFinite(current.temperature_2m) ||
       !('weather_code' in current) || typeof current.weather_code !== 'number' ||
-      !('is_day' in current) || (current.is_day !== 0 && current.is_day !== 1)) {
+      !('is_day' in current) || (current.is_day !== 0 && current.is_day !== 1) ||
+      !('wind_speed_10m' in current) || typeof current.wind_speed_10m !== 'number' ||
+      !Number.isFinite(current.wind_speed_10m) || current.wind_speed_10m < 0 ||
+      !('wind_direction_10m' in current) || typeof current.wind_direction_10m !== 'number' ||
+      !Number.isFinite(current.wind_direction_10m) || current.wind_direction_10m < 0 || current.wind_direction_10m > 360) {
     throw new Error('Invalid current weather.');
   }
   return {
     temperature: current.temperature_2m,
     condition: conditionForCode(current.weather_code),
     isDay: current.is_day === 1,
+    windSpeed: current.wind_speed_10m,
+    windDirection: current.wind_direction_10m,
   };
 }
 
@@ -43,7 +51,7 @@ export async function fetchWeather(latitude: number, longitude: number): Promise
   url.search = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
-    current: 'temperature_2m,weather_code,is_day',
+    current: 'temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m',
     timezone: 'auto',
     forecast_days: '1',
   }).toString();

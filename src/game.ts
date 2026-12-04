@@ -1,8 +1,10 @@
 export type Phase = 'ready' | 'playing' | 'paused' | 'results';
 export type Item = 'apple' | 'can' | 'poop';
-export type Species = 'cat' | 'bird';
-export type Caption = 'catOuch' | 'catPardon' | 'catAstrophe' | 'catApple' | 'birdBrain' | 'birdFlock' | 'birdRetreat' | 'birdWinging';
-export type Feedback = 'quiet' | 'incoming' | 'escaped' | 'missed' | 'catTagged' | 'birdTagged';
+export type Species = 'cat' | 'bird' | 'monkey' | 'bat' | 'crocodile';
+export type Caption = 'catOuch' | 'catPardon' | 'catAstrophe' | 'catApple' | 'birdBrain' | 'birdFlock' | 'birdRetreat' | 'birdWinging' |
+  'monkeyBanana' | 'monkeyBusiness' | 'batEcho' | 'batNight' | 'crocSmile' | 'crocSnack';
+export type Feedback = 'quiet' | 'incoming' | 'escaped' | 'missed' | 'catTagged' | 'birdTagged' |
+  'monkeyTagged' | 'batTagged' | 'crocodileTagged';
 export interface Target {
   id: number;
   species: Species;
@@ -50,7 +52,14 @@ export const SCENES = [
 const CAPTIONS: Record<Species, readonly Caption[]> = {
   cat: ['catOuch', 'catPardon', 'catAstrophe', 'catApple'],
   bird: ['birdBrain', 'birdFlock', 'birdRetreat', 'birdWinging'],
+  monkey: ['monkeyBanana', 'monkeyBusiness'],
+  bat: ['batEcho', 'batNight'],
+  crocodile: ['crocSmile', 'crocSnack'],
 };
+
+export function isFlyingSpecies(species: Species): boolean {
+  return species === 'bird' || species === 'bat';
+}
 
 /** Pure, normalized game state; the renderer never changes the simulation. */
 export class Game {
@@ -124,7 +133,7 @@ export class Game {
     this.reactions = this.reactions.filter((reaction) => reaction.age < 1.25);
     for (const target of this.targets) {
       target.age += elapsed;
-      if (target.species === 'bird') {
+      if (isFlyingSpecies(target.species)) {
         target.x += target.direction * elapsed * 0.065;
       }
     }
@@ -153,7 +162,12 @@ export class Game {
     }
   }
 
-  private spawn(species: Species = this.random() > 0.68 ? 'bird' : 'cat'): void {
+  private spawn(species?: Species): void {
+    if (!species) {
+      const choice = this.random();
+      species = choice < 0.42 ? 'cat' : choice < 0.60 ? 'bird' : choice < 0.74 ? 'monkey' : choice < 0.87 ? 'bat' : 'crocodile';
+    }
+    const flying = isFlyingSpecies(species);
     const slots = SCENES[Math.max(0, this.sceneIndex)].slots;
     const available = slots.filter(([x, y]) =>
       !this.targets.some((target) => Math.hypot(target.x - x, target.y - y) < 0.2));
@@ -163,10 +177,10 @@ export class Game {
       id: this.nextId++,
       species,
       x: slot[0],
-      y: species === 'bird' ? slot[1] - 0.08 : slot[1],
-      radius: species === 'cat' ? 0.071 : 0.065,
+      y: flying ? slot[1] - 0.08 : slot[1],
+      radius: flying ? 0.065 : 0.071,
       age: 0,
-      lifetime: species === 'cat' ? 3.4 : 4.1,
+      lifetime: flying ? 4.1 : 3.4,
       direction: slot[0] > 0.5 ? -1 : 1,
     });
   }
@@ -186,7 +200,7 @@ export class Game {
     this.combo++;
     this.bestCombo = Math.max(this.combo, this.bestCombo);
     const multiplier = Math.min(4, 1 + Math.floor((this.combo - 1) / 3));
-    const points = (target.species === 'bird' ? 150 : 100) * multiplier;
+    const points = (isFlyingSpecies(target.species) ? 150 : 100) * multiplier;
     this.score += points;
     const captions = CAPTIONS[target.species];
     this.reactions.push({
@@ -194,7 +208,10 @@ export class Game {
       species: target.species, item: shot.item, points,
       caption: captions[Math.floor(this.random() * captions.length)],
     });
-    this.feedback = target.species === 'cat' ? 'catTagged' : 'birdTagged';
+    const feedback: Record<Species, Feedback> = {
+      cat: 'catTagged', bird: 'birdTagged', monkey: 'monkeyTagged', bat: 'batTagged', crocodile: 'crocodileTagged',
+    };
+    this.feedback = feedback[target.species];
     this.feedbackPoints = points;
   }
 }

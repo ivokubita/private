@@ -63,6 +63,27 @@ test('moving birds are worth more and have their own reaction', () => {
   assert.equal(game.reactions[0].species, 'bird');
 });
 
+test('monkeys, bats and crocodiles spawn and react to each item with the correct points', () => {
+  for (const [species, random, points] of [
+    ['monkey', 0.65, 100], ['bat', 0.8, 150], ['crocodile', 0.92, 100],
+  ] as const) {
+    const spawnGame = new Game(() => random);
+    spawnGame.start();
+    spawnGame.update(0.7);
+    assert.ok(spawnGame.targets.some((entry) => entry.species === species));
+    for (const item of ['apple', 'can', 'poop'] as const) {
+      const game = new Game(() => random);
+      game.start();
+      game.select(item);
+      hit(game, species);
+      assert.equal(game.score, points);
+      assert.equal(game.reactions[0].species, species);
+      assert.equal(game.reactions[0].item, item);
+      assert.ok(game.reactions[0].caption.length > 0);
+    }
+  }
+});
+
 test('streak multipliers rise every three hits and cap at four', () => {
   const game = new Game(() => 0.2);
   game.start();

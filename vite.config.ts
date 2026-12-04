@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createScoreService } from './api/src/scores.js';
+import { createScoreService, parseScoreBoard, updateScoreBoard } from './api/src/scores.js';
 
 export default defineConfig({
   plugins: [{
@@ -10,17 +10,19 @@ export default defineConfig({
       const store = {
         async get() {
           try {
-            return JSON.parse(await readFile('.local-data/record.json', 'utf8')).best as number;
+            return parseScoreBoard(JSON.parse(await readFile('.local-data/record.json', 'utf8')));
           } catch (error) {
-            if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return 0;
+            if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return { best: 0, leaderboard: [] };
             throw error;
           }
         },
-        async max(score: number) {
-          const best = Math.max(await this.get(), score);
-          await mkdir('.local-data', { recursive: true });
-          await writeFile('.local-data/record.json', JSON.stringify({ best }));
-          return best;
+        async record(score: number, submission?: { id: string; name: string }) {
+          const result = updateScoreBoard(await this.get(), score, submission);
+          if (result.changed) {
+            await mkdir('.local-data', { recursive: true });
+            await writeFile('.local-data/record.json', JSON.stringify(result.board));
+          }
+          return result;
         },
       };
       const service = createScoreService(store);
