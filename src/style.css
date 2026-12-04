@@ -282,10 +282,10 @@ dialog .primary-button { margin-top: 12px; width: 100%; font-size: 11px; }
   .stage::after { background: linear-gradient(0deg, #29442fef, #29442f70 63%, transparent 90%); }
   .stage.is-playing::after { opacity: .25; }
   .hud { left: 12px; right: 12px; top: 14px; gap: 6px; }
-  .stat { min-width: 0; padding: 9px 8px; gap: 6px; flex: 1; border-radius: 8px; }
-  .stat-label { font-size: 9px; letter-spacing: .3px; white-space: nowrap; }
+  .stat { min-width: 0; padding: 9px 6px; gap: 4px; flex: 1 1 auto; border-radius: 8px; }
+  .stat-label { font-size: 9px; letter-spacing: 0; white-space: nowrap; }
   .stat strong { font-size: 26px; }
-  .stat > .icon { display: none; }
+  .stat > .icon { width: 13px; height: 13px; flex-shrink: 0; }
   .field-button { width: 28px; height: 28px; margin-top: 9px; flex-shrink: 0; }
   .field-button .icon { height: 15px; width: 15px; }
   .intro-overlay { top: auto; bottom: 31px; left: 24px; right: 16px; }
