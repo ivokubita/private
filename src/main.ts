@@ -84,7 +84,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
               <span class="scene-label"><span></span>${text('welcome')}</span>
               <h2 data-i18n-html="hero">${t('hero')}</h2>
               <p data-i18n-html="heroDescription">${t('heroDescription')}</p>
-              <button class="primary-button" id="start" disabled>${t('loading')}</button>
+              <div class="intro-actions"><button class="primary-button" id="start" disabled>${t('loading')}</button><button id="intro-leaderboard" class="intro-leaderboard">${icon('trophy')}<span data-i18n="leaderboardShow">${t('leaderboardShow')}</span></button></div>
               <span class="start-detail" data-i18n-html="roundDetails">${t('roundDetails')}</span>
               <span class="harmless-note" data-i18n="harmless">${t('harmless')}</span>
             </div>
@@ -526,6 +526,62 @@ function playImpact(item: Item): void {
   }
 }
 
+// Generated chiptune (C–Am–F–G, eighth notes; null = rest) keeps music free of downloads and licences.
+const MUSIC_MELODY: (number | null)[] = [
+  0, null, 4, 7, 4, null, 2, 4,
+  9, null, 7, 4, 0, null, 2, 4,
+  5, null, 9, 12, 9, null, 7, 5,
+  7, null, 4, 2, 7, null, 11, 12,
+];
+const MUSIC_BASS = [130.81, 110, 87.31, 98];
+const MUSIC_STEP = 60 / 116 / 2;
+let musicGain: GainNode | undefined;
+let musicTimer: number | undefined;
+let musicStep = 0;
+let musicNextTime = 0;
+
+function musicNote(frequency: number, start: number, duration: number, type: OscillatorType, volume: number): void {
+  if (!audio || !musicGain) return;
+  const tone = audio.createOscillator();
+  const envelope = audio.createGain();
+  tone.type = type;
+  tone.frequency.setValueAtTime(frequency, start);
+  envelope.gain.setValueAtTime(volume, start);
+  envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  tone.connect(envelope);
+  envelope.connect(musicGain);
+  tone.start(start);
+  tone.stop(start + duration);
+}
+
+function scheduleMusic(): void {
+  if (!audio) return;
+  while (musicNextTime < audio.currentTime + 0.3) {
+    const note = MUSIC_MELODY[musicStep % MUSIC_MELODY.length];
+    if (note !== null) musicNote(523.25 * 2 ** (note / 12), musicNextTime, MUSIC_STEP * 0.9, 'triangle', 0.5);
+    if (musicStep % 4 === 0) musicNote(MUSIC_BASS[Math.floor(musicStep / 8) % MUSIC_BASS.length], musicNextTime, MUSIC_STEP * 3.5, 'sine', 0.9);
+    musicStep++;
+    musicNextTime += MUSIC_STEP;
+  }
+}
+
+function updateMusic(): void {
+  const play = sound && audio !== undefined && audio.state === 'running' && !document.hidden && game.phase !== 'paused';
+  if (play && musicTimer === undefined && audio) {
+    if (!musicGain) {
+      musicGain = audio.createGain();
+      musicGain.gain.value = 0.05;
+      musicGain.connect(audio.destination);
+    }
+    musicNextTime = audio.currentTime + 0.05;
+    scheduleMusic();
+    musicTimer = window.setInterval(scheduleMusic, 100);
+  } else if (!play && musicTimer !== undefined) {
+    window.clearInterval(musicTimer);
+    musicTimer = undefined;
+  }
+}
+
 function begin(): void {
   saveGeneration++;
   submissionId = null;
@@ -608,6 +664,7 @@ function openLeaderboard(): void {
 }
 element('#show-leaderboard').addEventListener('click', openLeaderboard);
 element('#results-leaderboard').addEventListener('click', openLeaderboard);
+element('#intro-leaderboard').addEventListener('click', openLeaderboard);
 element('#close-leaderboard').addEventListener('click', () => leaderboardDialog.close());
 leaderboardDialog.addEventListener('close', () => {
   if (leaderboardPaused) { game.resume(); lastFrame = performance.now(); }
@@ -960,6 +1017,7 @@ function frame(): void {
   }
   render(visualTime);
   renderUI();
+  updateMusic();
   requestAnimationFrame(frame);
 }
 

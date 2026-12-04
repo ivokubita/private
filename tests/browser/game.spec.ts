@@ -338,6 +338,40 @@ test('can hits ring and poop hits splat when sound is enabled', async ({ page })
   expect((await counts()).buffers).toBeGreaterThan(afterCan.buffers);
 });
 
+test('the intro links to the top 10 and enabled sound plays background music', async ({ page }) => {
+  await page.getByRole('button', { name: 'View top 10' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Top 10');
+  await page.getByRole('button', { name: 'Close leaderboard' }).click();
+  const available = await page.evaluate(() => Boolean(window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext));
+  test.skip(!available, 'This Playwright WebKit build does not provide Web Audio.');
+  await page.evaluate(() => {
+    const counts = { oscillators: 0 };
+    Object.assign(window, { testMusicCounts: counts });
+    const AudioConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioConstructor) throw new Error('Web Audio is not available.');
+    const createOscillator = AudioConstructor.prototype.createOscillator;
+    AudioConstructor.prototype.createOscillator = function () {
+      counts.oscillators++;
+      return createOscillator.call(this);
+    };
+  });
+  const oscillators = () => page.evaluate(() => (window as Window & { testMusicCounts: { oscillators: number } }).testMusicCounts.oscillators);
+  await page.getByRole('button', { name: 'Turn sound on' }).click();
+  await page.clock.runFor(300);
+  const started = await oscillators();
+  expect(started).toBeGreaterThan(2);
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(250);
+    await page.clock.runFor(250);
+  }
+  expect(await oscillators()).toBeGreaterThan(started);
+  await page.getByRole('button', { name: 'Turn sound off' }).click();
+  await page.clock.runFor(300);
+  const stopped = await oscillators();
+  await page.clock.runFor(1000);
+  expect(await oscillators()).toBe(stopped);
+});
+
 test('keyboard users can select, target, throw, and pause', async ({ page }) => {
   await page.getByRole('button', { name: 'Let’s make mischief' }).click();
   await page.keyboard.press('2');
