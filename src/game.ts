@@ -1,0 +1,200 @@
+export type Phase = 'ready' | 'playing' | 'paused' | 'results';
+export type Item = 'apple' | 'can' | 'poop';
+export type Species = 'cat' | 'bird';
+export type Caption = 'catOuch' | 'catPardon' | 'catAstrophe' | 'catApple' | 'birdBrain' | 'birdFlock' | 'birdRetreat' | 'birdWinging';
+export type Feedback = 'quiet' | 'incoming' | 'escaped' | 'missed' | 'catTagged' | 'birdTagged';
+export interface Target {
+  id: number;
+  species: Species;
+  x: number;
+  y: number;
+  radius: number;
+  age: number;
+  lifetime: number;
+  direction: number;
+}
+export interface Shot {
+  id: number;
+  x: number;
+  y: number;
+  age: number;
+  item: Item;
+}
+export interface Reaction {
+  id: number;
+  x: number;
+  y: number;
+  age: number;
+  species: Species;
+  item: Item;
+  points: number;
+  caption: Caption;
+}
+
+export const ROUND_SECONDS = 60;
+export const FLIGHT_SECONDS = 0.28;
+export const ITEMS: ReadonlyArray<{ id: Item; name: string; tag: string; description: string }> = [
+  { id: 'apple', name: 'The classic', tag: 'APPLE', description: 'Farm fresh. Aerodynamically questionable.' },
+  { id: 'can', name: 'Can-do attitude', tag: 'TIN CAN', description: 'All the clatter. None of the consequences.' },
+  { id: 'poop', name: 'The dirty trick', tag: 'STINK BOMB', description: 'Compost happens. This one is pretend.' },
+];
+
+export const SCENES = [
+  { id: 'orchard', name: 'sceneOrchard', latitude: 50.117, longitude: 14.412, slots: [[0.24, 0.54], [0.46, 0.44], [0.72, 0.55], [0.82, 0.35], [0.6, 0.3], [0.3, 0.32]] },
+  { id: 'mountains', name: 'sceneMountains', latitude: 50.694, longitude: 15.733, slots: [[0.22, 0.56], [0.42, 0.35], [0.66, 0.52], [0.8, 0.29], [0.57, 0.25], [0.32, 0.44]] },
+  { id: 'seaside', name: 'sceneSeaside', latitude: 42.641, longitude: 18.108, slots: [[0.2, 0.33], [0.44, 0.52], [0.74, 0.44], [0.82, 0.6], [0.6, 0.29], [0.3, 0.61]] },
+  { id: 'meadow', name: 'sceneMeadow', latitude: 50.56, longitude: 15.183, slots: [[0.2, 0.44], [0.4, 0.3], [0.65, 0.61], [0.82, 0.41], [0.58, 0.4], [0.32, 0.59]] },
+  { id: 'twilight', name: 'sceneTwilight', latitude: 48.806, longitude: 16.638, slots: [[0.23, 0.58], [0.42, 0.4], [0.7, 0.49], [0.8, 0.3], [0.57, 0.26], [0.35, 0.62]] },
+] as const;
+
+const CAPTIONS: Record<Species, readonly Caption[]> = {
+  cat: ['catOuch', 'catPardon', 'catAstrophe', 'catApple'],
+  bird: ['birdBrain', 'birdFlock', 'birdRetreat', 'birdWinging'],
+};
+
+/** Pure, normalized game state; the renderer never changes the simulation. */
+export class Game {
+  phase: Phase = 'ready';
+  sceneIndex = -1;
+  item: Item = 'apple';
+  remaining = ROUND_SECONDS;
+  score = 0;
+  hits = 0;
+  throws = 0;
+  combo = 0;
+  bestCombo = 0;
+  stolen = 0;
+  targets: Target[] = [];
+  shots: Shot[] = [];
+  reactions: Reaction[] = [];
+  feedback: Feedback = 'quiet';
+  feedbackPoints = 0;
+  private nextId = 1;
+  private spawnIn = 0;
+  private cooldown = 0;
+  private random: () => number;
+
+  constructor(random: () => number = Math.random) {
+    this.random = random;
+  }
+
+  start(): void {
+    this.sceneIndex = (this.sceneIndex + 1) % SCENES.length;
+    this.phase = 'playing';
+    this.remaining = ROUND_SECONDS;
+    this.score = this.hits = this.throws = this.combo = this.bestCombo = this.stolen = 0;
+    this.targets = [];
+    this.shots = [];
+    this.reactions = [];
+    this.cooldown = 0;
+    this.spawnIn = 0.65;
+    this.feedback = 'incoming';
+    this.feedbackPoints = 0;
+    this.spawn('cat');
+  }
+
+  pause(): void {
+    if (this.phase === 'playing') this.phase = 'paused';
+  }
+
+  resume(): void {
+    if (this.phase === 'paused') this.phase = 'playing';
+  }
+
+  select(item: Item): void {
+    this.item = item;
+  }
+
+  throwAt(x: number, y: number): boolean {
+    if (this.phase !== 'playing' || this.cooldown > 0) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return false;
+    this.shots.push({ id: this.nextId++, x, y, age: 0, item: this.item });
+    this.throws++;
+    this.cooldown = 0.3;
+    return true;
+  }
+
+  update(dt: number): void {
+    if (this.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
+    // Clip to round end so hidden tabs or delayed frames cannot spawn after the bell.
+    const elapsed = Math.min(dt, this.remaining);
+    this.remaining = Math.max(0, this.remaining - elapsed);
+    this.cooldown = Math.max(0, this.cooldown - elapsed);
+    for (const reaction of this.reactions) reaction.age += elapsed;
+    this.reactions = this.reactions.filter((reaction) => reaction.age < 1.25);
+    for (const target of this.targets) {
+      target.age += elapsed;
+      if (target.species === 'bird') {
+        target.x += target.direction * elapsed * 0.065;
+      }
+    }
+    for (const shot of this.shots) {
+      shot.age += elapsed;
+      if (shot.age >= FLIGHT_SECONDS) this.land(shot);
+    }
+    this.shots = this.shots.filter((shot) => shot.age < FLIGHT_SECONDS);
+    this.targets = this.targets.filter((target) => {
+      if (target.age < target.lifetime) return true;
+      this.stolen++;
+      this.combo = 0;
+      this.feedback = 'escaped';
+      return false;
+    });
+    this.spawnIn -= elapsed;
+    if (this.spawnIn <= 0 && this.remaining > 0) {
+      if (this.targets.length < 5) this.spawn();
+      const progress = 1 - this.remaining / ROUND_SECONDS;
+      this.spawnIn = 0.95 - progress * 0.4 + this.random() * 0.5;
+    }
+    if (this.remaining === 0) {
+      this.phase = 'results';
+      this.targets = [];
+      this.shots = [];
+    }
+  }
+
+  private spawn(species: Species = this.random() > 0.68 ? 'bird' : 'cat'): void {
+    const slots = SCENES[Math.max(0, this.sceneIndex)].slots;
+    const available = slots.filter(([x, y]) =>
+      !this.targets.some((target) => Math.hypot(target.x - x, target.y - y) < 0.2));
+    if (available.length === 0) return;
+    const slot = available[Math.floor(this.random() * available.length)];
+    this.targets.push({
+      id: this.nextId++,
+      species,
+      x: slot[0],
+      y: species === 'bird' ? slot[1] - 0.08 : slot[1],
+      radius: species === 'cat' ? 0.071 : 0.065,
+      age: 0,
+      lifetime: species === 'cat' ? 3.4 : 4.1,
+      direction: slot[0] > 0.5 ? -1 : 1,
+    });
+  }
+
+  private land(shot: Shot): void {
+    const target = this.targets
+      .filter((candidate) => candidate.age < candidate.lifetime)
+      .sort((a, b) => b.y - a.y)
+      .find((candidate) => Math.hypot(candidate.x - shot.x, candidate.y - shot.y) <= candidate.radius * 1.3);
+    if (!target) {
+      this.combo = 0;
+      this.feedback = 'missed';
+      return;
+    }
+    this.targets = this.targets.filter((candidate) => candidate.id !== target.id);
+    this.hits++;
+    this.combo++;
+    this.bestCombo = Math.max(this.combo, this.bestCombo);
+    const multiplier = Math.min(4, 1 + Math.floor((this.combo - 1) / 3));
+    const points = (target.species === 'bird' ? 150 : 100) * multiplier;
+    this.score += points;
+    const captions = CAPTIONS[target.species];
+    this.reactions.push({
+      id: this.nextId++, x: target.x, y: target.y, age: 0,
+      species: target.species, item: shot.item, points,
+      caption: captions[Math.floor(this.random() * captions.length)],
+    });
+    this.feedback = target.species === 'cat' ? 'catTagged' : 'birdTagged';
+    this.feedbackPoints = points;
+  }
+}
